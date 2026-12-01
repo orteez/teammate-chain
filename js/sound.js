@@ -330,6 +330,23 @@
         M[name](ctx, this.master, ctx.currentTime + 0.01 + delay);
       } catch {}
     },
+    /**
+     * Unlock audio on iOS/Safari: must run synchronously inside a user gesture (tap/keypress).
+     * Creates/resumes the context and plays one silent sample. Safe to call repeatedly.
+     */
+    unlock() {
+      try {
+        const ctx = this.ensure();
+        if (!ctx) return;
+        if (ctx.state === 'suspended') ctx.resume();
+        if (this.unlocked) return;
+        const src = ctx.createBufferSource();
+        src.buffer = ctx.createBuffer(1, 1, 22050);
+        src.connect(ctx.destination);
+        src.start(0);
+        this.unlocked = true;
+      } catch {}
+    },
     /** Render a named sound into any context (e.g. OfflineAudioContext for tests). Returns duration. */
     render(ctx, name, t = 0, out = ctx.destination) {
       return M[name](ctx, out, t);

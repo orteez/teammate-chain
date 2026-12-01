@@ -406,6 +406,7 @@
 
   // ---------- flow ----------
   async function startGame() {
+    snd.unlock(); // still inside the click: iOS only allows audio to start from a user gesture
     game = new PG.Game(sport(), { mode: modeId });
     shownScore = 0;
     $('hud-score').textContent = '0';
@@ -632,7 +633,33 @@
     $('btn-mute').onclick = () => { muted = !muted; snd.muted = muted; store.set('muted', muted); $('btn-mute').textContent = muted ? '🔇' : '🔊'; };
   }
 
+  // ---------- mobile: audio unlock + on-screen keyboard ----------
+  function unlockAudioOnFirstGesture() {
+    const unlock = () => snd.unlock();
+    for (const ev of ['pointerdown', 'touchend', 'keydown']) document.addEventListener(ev, unlock, { once: true, capture: true });
+  }
+
+  /**
+   * iOS Safari keeps position:fixed elements anchored to the layout viewport, i.e. *behind* the
+   * on-screen keyboard. visualViewport reports the visible area, so lift the dock by the difference
+   * (--kb) and switch to a compact layout while the keyboard is up.
+   */
+  function trackKeyboard() {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const update = () => {
+      const inset = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+      document.documentElement.style.setProperty('--kb', inset + 'px');
+      document.body.classList.toggle('kb-open', inset > 80);
+    };
+    vv.addEventListener('resize', update);
+    vv.addEventListener('scroll', update);
+    update();
+  }
+
   bind();
+  unlockAudioOnFirstGesture();
+  trackKeyboard();
   renderSportPicker();
   if (/[?&]debug\b/.test(location.search)) window.__pg = () => game; // for automated tests
 })();

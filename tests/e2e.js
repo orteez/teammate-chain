@@ -271,6 +271,38 @@ const scenarios = {
     return page;
   },
 
+  async 'Mobile: audio unlocks inside the tap; dock rides above the on-screen keyboard'(browser) {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    // Fake visualViewport so we can "open" the keyboard (headless Chrome has no virtual keyboard).
+    await ctx.addInitScript(() => {
+      const vv = new EventTarget();
+      vv.height = window.innerHeight; vv.offsetTop = 0; vv.width = window.innerWidth;
+      Object.defineProperty(window, 'visualViewport', { value: vv, configurable: true });
+      window.__setKeyboard = (px) => { vv.height = window.innerHeight - px; vv.dispatchEvent(new Event('resize')); };
+    });
+    const page = await ctx.newPage();
+    page.errors = [];
+    page.on('pageerror', (e) => page.errors.push(e.message));
+    await page.goto(URL);
+    assert.equal(await g(page, () => !!(PG.sound.ctx)), false, 'no audio context before any gesture');
+    await page.tap('#btn-start', { force: true });
+    assert.ok(await g(page, () => PG.sound.unlocked === true), 'audio unlocked during the tap');
+    assert.ok(await playable(page));
+    const dockBottom = () => g(page, () => Math.round(document.querySelector('.dock').getBoundingClientRect().bottom));
+    assert.equal(await dockBottom(), 844);
+    await g(page, () => window.__setKeyboard(336));
+    await page.waitForTimeout(50);
+    assert.equal(await dockBottom(), 844 - 336, 'dock sits on top of the keyboard');
+    assert.ok(await g(page, () => document.body.classList.contains('kb-open')));
+    const visible = await g(page, () => { const r = document.getElementById('card').getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight - 336 - 60; });
+    assert.ok(visible, 'jumbotron fits above the keyboard + dock');
+    await shot(page, 'mobile-keyboard');
+    await g(page, () => window.__setKeyboard(0));
+    await page.waitForTimeout(50);
+    assert.equal(await dockBottom(), 844);
+    return page;
+  },
+
   async 'Sounds: every sound renders audio without clipping'(browser) {
     const page = await openPage(browser);
     const rows = await g(page, async () => {

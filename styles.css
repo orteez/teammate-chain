@@ -233,7 +233,7 @@ body {
 .hint-row { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; padding-bottom: calc(var(--dock-h) + 20px + env(safe-area-inset-bottom)); }
 
 /* ---------- thumb-zone dock ---------- */
-.dock { position: fixed; z-index: 20; left: 50%; bottom: 0; transform: translateX(-50%); width: min(760px, 100%);
+.dock { position: fixed; z-index: 20; left: 50%; bottom: var(--kb, 0px); transform: translateX(-50%); width: min(760px, 100%);
   display: flex; gap: 8px; align-items: center; padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
   background: linear-gradient(180deg, rgba(6,9,17,0), rgba(6,9,17,.92) 30%); }
 #screen-game:not(.active) .dock { display: none; }
@@ -302,6 +302,15 @@ body {
 .final-chain { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .final-chain .chain-item { font-size: 13px; }
 .actions { display: flex; gap: 8px; flex-direction: column; align-items: center; margin-top: 20px; }
+
+/* mobile: no double-tap zoom on controls; compact layout while the on-screen keyboard is up */
+button, a, .sport, .mode, .suggestions li { touch-action: manipulation; }
+.kb-open .chain, .kb-open .hint-row .chip-btn:not(.danger), .kb-open .potential { display: none; }
+.kb-open .jumbotron { min-height: 0; padding: 12px; }
+.kb-open .mystery-name { font-size: 20px; }
+.kb-open .team { padding: 4px 8px; min-width: 64px; }
+.kb-open .team .tname { display: none; }
+.kb-open .hint-row { padding-bottom: calc(var(--dock-h) + var(--kb, 0px) + 8px); }
 
 @media (max-width: 480px) {
   .hud-panel b { font-size: 18px; }
