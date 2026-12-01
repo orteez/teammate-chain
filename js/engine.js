@@ -329,6 +329,10 @@
       const q = normalize(text);
       if (!q) return [];
       const qWords = q.split(' ');
+      // An exact match on what was typed — keeping suffixes like "II"/"Jr." that normalize() drops —
+      // ranks first, so typing "Gary Payton II" + Enter never submits Gary Payton.
+      const exactText = (n) => String(n).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[.,']/g, '').replace(/\s+/g, ' ').trim();
+      const typed = exactText(text);
       const out = [];
       const seen = new Set();
       for (const s of this.index.search) {
@@ -336,7 +340,8 @@
         const prefix = s.norm.startsWith(q);
         if (prefix || qWords.every((qw) => s.words.some((w) => w.startsWith(qw)))) {
           seen.add(s.player.id);
-          out.push({ player: s.player, label: s.label, rank: (prefix ? 0 : 10) + s.player.tier });
+          const exact = exactText(s.alias || s.player.name) === typed;
+          out.push({ player: s.player, label: s.label, rank: exact ? -1 : (prefix ? 0 : 10) + s.player.tier });
         }
       }
       out.sort((a, b) => a.rank - b.rank || a.player.name.localeCompare(b.player.name));

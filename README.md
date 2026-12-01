@@ -129,6 +129,17 @@ Teammates are worked out by season: two players count as teammates if they were 
 A player traded mid-season counts as a teammate of both rosters for that year.
 Nicknames people type (Shaq, KD, Magic Johnson, …) are in `ALIASES` in `tools/build-nba.js`.
 
+## Tests
+```sh
+npm install                                  # once (dev-only: playwright-core)
+npx playwright-core install chromium         # once, or set CHROME_PATH to a local Chrome
+npm test                                     # data validation + browser end-to-end tests
+node tests/e2e.js nfl                        # run scenarios whose name matches "nfl"
+```
+The end-to-end tests drive the real game in headless Chromium at phone size (NBA full game, stage ramp, reduced motion,
+NFL, MLB, theme switching, every sound rendered offline). Screenshots land in `test-results/`.
+GitHub Actions runs `npm test` on every push and pull request.
+
 ## Files
 - `js/engine.js`: game rules, teammate graph, scoring. No DOM code; runs in Node.
 - `js/ui.js`: rendering, timer loop, autocomplete, sounds. Add `?debug` to the URL to expose `window.__pg()`.

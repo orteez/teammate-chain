@@ -593,9 +593,10 @@
       else if (e.key === 'Enter') { e.preventDefault(); submitCurrent(); }
       else if (e.key === 'Escape') hideSuggestions();
     });
-    // Enter / Space skips the reveal pause from anywhere.
+    // Enter / Space skips the reveal pause from anywhere — except the keypress that submitted the
+    // answer: with reduced motion the reveal is ready before that same Enter finishes bubbling.
     document.addEventListener('keydown', (e) => {
-      if (pendingNext && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); skipReveal(); }
+      if (pendingNext && e.target !== input && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); skipReveal(); }
     });
     $('btn-next').onclick = skipReveal;
     $('btn-shoot').onclick = () => { submitCurrent(); input.focus(); };
