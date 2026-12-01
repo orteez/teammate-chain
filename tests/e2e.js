@@ -30,13 +30,13 @@ async function launch() {
 }
 
 // ---------- helpers ----------
-async function openPage(browser, { reducedMotion = 'no-preference' } = {}) {
+async function openPage(browser, { reducedMotion = 'no-preference', query = '' } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion });
   const page = await ctx.newPage();
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && page.errors.push(m.text()));
-  await page.goto(URL);
+  await page.goto(URL + query);
   return page;
 }
 const g = (page, fn, arg) => page.evaluate(fn, arg);
@@ -241,6 +241,33 @@ const scenarios = {
     await selectSport(page, 'MLB');
     assert.equal(await g(page, () => document.body.className), 'theme-arena');
     assert.equal(await g(page, () => document.querySelectorAll('.bb-floor, .fb-field').length), 0);
+    return page;
+  },
+
+  async 'Feature flags: defaults, URL overrides, persistence, reset'(browser) {
+    const sportsShown = (page) => g(page, () => [...document.querySelectorAll('.sport')].map((b) => b.textContent.replace(/[\d,]+ players|Coming soon/g, '').replace(/[^A-Z]/g, '')));
+    let page = await openPage(browser);
+    assert.deepEqual(await sportsShown(page), ['NBA', 'NFL', 'MLB'], 'NHL hidden by default');
+    assert.ok(await g(page, () => document.getElementById('flag-note').hidden));
+    await page.context().close();
+
+    page = await openPage(browser, { query: '&flags=sport.nhl,-sport.mlb' });
+    assert.deepEqual(await sportsShown(page), ['NBA', 'NFL', 'NHL']);
+    assert.ok(await g(page, () => [...document.querySelectorAll('.sport')].find((b) => b.textContent.includes('NHL')).disabled), 'flagged-on sport without data is "coming soon"');
+    assert.match(await g(page, () => document.getElementById('flag-note').textContent), /\+sport\.nhl, −sport\.mlb/);
+    await page.goto(URL); // overrides persist in this browser
+    assert.deepEqual(await sportsShown(page), ['NBA', 'NFL', 'NHL']);
+    await page.goto(URL + '&flags=reset');
+    assert.deepEqual(await sportsShown(page), ['NBA', 'NFL', 'MLB']);
+    await page.context().close();
+
+    page = await openPage(browser, { query: '&flags=-sport.nfl,-sport.mlb' });
+    assert.ok(await g(page, () => document.getElementById('sport-picker').hidden), 'picker hidden with one sport');
+    assert.equal(await g(page, () => document.body.className), 'theme-basketball');
+    await page.context().close();
+
+    page = await openPage(browser, { query: '&flags=-sport.nba' }); // saved/default sport disabled -> falls back
+    assert.ok(await g(page, () => document.querySelector('.sport.selected').textContent.includes('NFL')));
     return page;
   },
 

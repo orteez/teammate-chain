@@ -14,5 +14,6 @@
 | [10](0010-synthesized-audio.md) | Synthesized audio, no audio files | Accepted |
 | [11](0011-per-sport-themes.md) | Per-sport themes | Accepted |
 | [12](0012-nfl-mlb-starter-datasets.md) | Hand-curated NFL and MLB starter datasets | Accepted |
+| [13](0013-sport-feature-flags.md) | Sports are feature-flagged | Accepted |
 
 New decision: copy the format of an existing file, take the next number, add a row here.

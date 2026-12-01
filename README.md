@@ -129,6 +129,11 @@ Teammates are worked out by season: two players count as teammates if they were 
 A player traded mid-season counts as a teammate of both rosters for that year.
 Nicknames people type (Shaq, KD, Magic Johnson, …) are in `ALIASES` in `tools/build-nba.js`.
 
+## Feature flags
+Which sports appear is controlled in `js/flags.js` (`sport.nba`, `sport.nfl`, `sport.mlb`, `sport.nhl`; NHL is off).
+To try a hidden sport in your browser: open the game with `?flags=sport.nhl` (or `-sport.mlb` to hide one);
+`?flags=reset` clears overrides. See ADR 13.
+
 ## Tests
 ```sh
 npm install                                  # once (dev-only: playwright-core)

@@ -10,8 +10,11 @@
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
+  // Sports shown in the picker = feature-flagged on (js/flags.js). Playable = has data.
+  const visibleSports = () => Object.values(PG.SPORTS).filter((s) => PG.flags.sportEnabled(s.id));
+  const playable = (s) => s && !s.comingSoon && s.players.length > 0;
   let sportId = store.get('sport', 'nba');
-  if (!PG.SPORTS[sportId] || PG.SPORTS[sportId].comingSoon) sportId = 'nba';
+  if (!playable(PG.SPORTS[sportId]) || !PG.flags.sportEnabled(sportId)) sportId = (visibleSports().find(playable) || PG.SPORTS.nba).id;
   let modeId = store.get('mode', 'modern');
   if (!PG.MODES.some((m) => m.id === modeId)) modeId = 'modern';
   let game = null;
@@ -152,10 +155,12 @@
   function renderSportPicker() {
     const wrap = $('sport-picker');
     wrap.innerHTML = '';
-    for (const s of Object.values(PG.SPORTS)) {
+    const sports = visibleSports();
+    wrap.hidden = sports.length <= 1; // nothing to choose
+    for (const s of sports) {
       const b = document.createElement('button');
       b.className = 'sport' + (s.id === sportId ? ' selected' : '');
-      b.disabled = !!s.comingSoon || !s.players.length;
+      b.disabled = !playable(s);
       b.innerHTML = `<span class="emoji">${s.emoji}</span>${s.name}<small>${b.disabled ? 'Coming soon' : s.players.length.toLocaleString() + ' players'}</small>`;
       b.onclick = () => { sportId = s.id; store.set('sport', sportId); renderSportPicker(); };
       wrap.appendChild(b);
@@ -178,6 +183,14 @@
       modes.appendChild(b);
     }
     renderBoard('start-board', 5);
+    renderFlagNote();
+  }
+
+  function renderFlagNote() {
+    const note = $('flag-note');
+    const o = Object.entries(PG.flags.overrides);
+    note.hidden = !o.length;
+    if (o.length) note.innerHTML = `Test flags on: ${o.map(([k, v]) => `${v ? '+' : '−'}${esc(k)}`).join(', ')} · <a href="?flags=reset">reset</a>`;
   }
 
   async function renderBoard(elId, limit = PG.LEADERBOARD_SIZE, highlight = null) {
