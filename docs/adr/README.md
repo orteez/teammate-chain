@@ -16,5 +16,6 @@
 | [12](0012-nfl-mlb-starter-datasets.md) | Hand-curated NFL and MLB starter datasets | Accepted |
 | [13](0013-sport-feature-flags.md) | Sports are feature-flagged | Accepted |
 | [14](0014-typescript-and-vite.md) | TypeScript + Vite, still no UI framework | Accepted |
+| [15](0015-agent-self-identification.md) | Honest agent self-identification | Accepted |
 
 New decision: copy the format of an existing file, take the next number, add a row here.

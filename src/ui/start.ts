@@ -91,7 +91,7 @@ export async function renderBoard(elId: string, limit = LEADERBOARD_SIZE, highli
     entries
       .map(
         (e, i) => `<tr class="${highlight && e.date === highlight.date && e.score === highlight.score ? 'me' : ''}">
-        <td class="rank">${i + 1}</td><td>${esc(e.name)}${e.anchor ? `<small class="anchor"> · ${esc(e.anchor)}</small>` : ''}</td>
+        <td class="rank">${i + 1}</td><td>${esc(e.name)}${e.agent ? '<span class="agent-badge" title="AI agent / bot" aria-label="AI agent">🤖</span>' : ''}${e.anchor ? `<small class="anchor"> · ${esc(e.anchor)}</small>` : ''}</td>
         <td class="meta">Lvl ${e.level}</td><td class="score">${e.score.toLocaleString()}</td></tr>`
       )
       .join('') +

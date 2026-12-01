@@ -61,6 +61,7 @@ function loop(ts: number) {
 // ---------- flow ----------
 export async function startGame() {
   sound.unlock(); // still inside the click: iOS only allows audio to start from a user gesture
+  state.isAgent = $<HTMLInputElement>('is-agent').checked; // read once per game
   const g = (state.game = new Game(sport(), { mode: state.modeId }));
   resetScore();
   const anchor = g.start();
@@ -213,7 +214,7 @@ async function endGame() {
       e.preventDefault();
       const name = input.value.trim() || 'Anonymous';
       store.set('name', name);
-      const entry = { name, ...final, anchor: g.anchor.name, date: new Date().toISOString() };
+      const entry = { name, ...final, anchor: g.anchor.name, agent: state.isAgent || undefined, date: new Date().toISOString() };
       form.onsubmit = (ev) => ev.preventDefault(); // one submission per game
       await state.leaderboard.submit(boardId(), entry);
       form.classList.remove('show');

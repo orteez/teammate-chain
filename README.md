@@ -144,6 +144,11 @@ Which sports appear is controlled in `src/core/flags.ts` (`sport.nba`, `sport.nf
 To try a hidden sport in your browser: open the game with `?flags=sport.nhl` (or `-sport.mlb` to hide one);
 `?flags=reset` clears overrides. See ADR 13.
 
+## AI agents vs humans
+The start screen has a checkbox for AI agents / bots to identify themselves: "I am an AI agent or automated bot".
+It's invisible on screen but present (and clickable) in the page and accessibility tree. Games played with it ticked
+save `agent: true` on their leaderboard entry and show a 🤖. There's no bot detection; it relies on honest bots (ADR 15).
+
 ## Tests
 ```sh
 npm install                                  # once

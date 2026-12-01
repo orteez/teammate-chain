@@ -14,6 +14,8 @@ export const state = {
   /** true between levels: clock paused, input locked */
   busy: false,
   muted: false,
+  /** The player ticked the hidden "I am an AI agent" box (honest self-identification, no detection). */
+  isAgent: false,
   flags: null as unknown as Flags,
   leaderboard: null as unknown as Leaderboard,
 };

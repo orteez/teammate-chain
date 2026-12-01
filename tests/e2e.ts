@@ -333,6 +333,36 @@ const scenarios: Record<string, (browser: Browser) => Promise<TestPage>> = {
     return page;
   },
 
+  async 'Agent checkbox: hidden from view, findable by bots, labels the score'(browser: Browser) {
+    const page = await openPage(browser);
+    // In the accessibility tree with a clear name...
+    const box = page.getByRole('checkbox', { name: /AI agent or automated bot/ });
+    assert.equal(await box.count(), 1);
+    // ...invisible to people (transparent, 1×1px)...
+    const look = await g(page, () => { const el = document.querySelector('.agent-check'); const r = el.getBoundingClientRect(); return { w: r.width, h: r.height, opacity: getComputedStyle(el).opacity }; });
+    assert.ok(look.w <= 1 && look.h <= 1 && look.opacity === '0', `agent box should be invisible, got ${JSON.stringify(look)}`);
+    // ...yet clickable like an agent would (real click at its coordinates, no force).
+    await box.check();
+    assert.ok(await box.isChecked());
+    await start(page);
+    assert.ok(await playable(page));
+    await answerCorrect(page); // score something so the run makes the leaderboard
+    await skipReveal(page);
+    for (let i = 0; i < 3; i++) {
+      assert.ok(await playable(page));
+      await page.click('#btn-skip');
+      await skipReveal(page);
+    }
+    await page.waitForSelector('#submit-score.show', { timeout: 8000 });
+    await page.fill('#player-name', 'HonestBot');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(200);
+    assert.match(await g(page, () => document.getElementById('over-board').textContent), /HonestBot🤖/);
+    const stored = await g(page, () => Object.entries(localStorage).filter(([k]) => k.startsWith('pg:lb:')).map(([, v]) => JSON.parse(v)).flat());
+    assert.equal(stored.find((e) => e.name === 'HonestBot')?.agent, true);
+    return page;
+  },
+
   async 'Sounds: every sound renders audio without clipping'(browser: Browser) {
     const page = await openPage(browser);
     await page.waitForFunction(() => !!window.__sound);

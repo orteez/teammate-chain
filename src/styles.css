@@ -81,6 +81,13 @@ body {
 .sport-picker[hidden] { display: none; }
 .flag-note { text-align: center; font-size: 12px; color: var(--led); margin-top: 14px; }
 .flag-note a { color: var(--cyan); }
+/* Agent self-identification (ADR 15): invisible to people, but still in the accessibility tree AND clickable,
+   because browser agents usually click elements at their on-screen coordinates. So no display:none /
+   visibility:hidden / zero-area clipping — just a transparent 1×1px box in the corner, above everything. */
+.agent-check { position: fixed; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; opacity: 0; z-index: 100; white-space: nowrap; }
+.agent-check input { position: absolute; top: 0; left: 0; width: 1px; height: 1px; margin: 0; }
+.agent-check label { position: absolute; top: 0; left: 1px; pointer-events: none; }
+.board .agent-badge { margin-left: 4px; font-size: 12px; }
 .mode-label { text-align: center; font: 11px var(--font-led); letter-spacing: 2px; color: var(--muted); margin-bottom: 8px; }
 .mode-picker { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 8px; margin-bottom: 18px; }
 .mode { background: var(--panel); border: 2px solid var(--edge); color: var(--text); padding: 10px; border-radius: var(--radius); cursor: pointer; display: flex; flex-direction: column; gap: 2px; text-align: left; font-family: var(--font-ui); transition: transform .12s; }

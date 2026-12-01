@@ -16,6 +16,8 @@ export interface LeaderboardEntry {
   level: number;
   streak: number;
   anchor?: string;
+  /** Self-identified AI agent / bot run (see ADR 15). */
+  agent?: boolean;
   date: string;
 }
 
@@ -57,6 +59,7 @@ export class LocalLeaderboard implements Leaderboard {
       level: entry.level ?? 0,
       streak: entry.streak ?? 0,
       anchor: entry.anchor ? String(entry.anchor).slice(0, 40) : undefined,
+      agent: entry.agent ? true : undefined,
       date: entry.date || new Date().toISOString(),
     };
     const entries = this.read(id);
