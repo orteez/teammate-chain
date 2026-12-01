@@ -363,6 +363,30 @@ const scenarios: Record<string, (browser: Browser) => Promise<TestPage>> = {
     return page;
   },
 
+  async 'Live points counter is steady (no flicker, no sideways jitter)'(browser: Browser) {
+    const page = await openPage(browser);
+    await start(page);
+    assert.ok(await playable(page));
+    // Passed as source text: tsx would wrap the inner named function with a helper that doesn't exist in the page.
+    const samples = (await page.evaluate(`new Promise((res) => {
+      const el = document.getElementById('live-points');
+      const out = [];
+      const t0 = performance.now();
+      const f = () => {
+        out.push([el.textContent, Math.round(el.getBoundingClientRect().width * 10) / 10]);
+        if (performance.now() - t0 < 2000) requestAnimationFrame(f); else res(out);
+      };
+      requestAnimationFrame(f);
+    })`)) as [string, number][];
+    const distinct = new Set(samples.map((x) => x[0])).size;
+    assert.ok(distinct <= 30, `counter changed ${distinct} times in 2s (max ~12/s)`);
+    // same number of characters => same width (fixed-width digit cells)
+    const widthByLen = new Map<number, Set<number>>();
+    for (const [text, w] of samples) (widthByLen.get(text.length) || widthByLen.set(text.length, new Set()).get(text.length)).add(w);
+    for (const [len, ws] of widthByLen) assert.equal(ws.size, 1, `${len}-char values had widths ${[...ws].join(', ')}`);
+    return page;
+  },
+
   async 'Sounds: every sound renders audio without clipping'(browser: Browser) {
     const page = await openPage(browser);
     await page.waitForFunction(() => !!window.__sound);

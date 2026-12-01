@@ -2,7 +2,7 @@
 import { LIVES, stageFor } from '../core/engine';
 import type { Stint } from '../types';
 import { countUp } from './anim';
-import { $, esc, restartAnim, sleep } from './dom';
+import { $, esc, restartAnim, setDigits, sleep } from './dom';
 import { sfx, tierColor } from './presentation';
 import { game, sport, state } from './state';
 
@@ -31,7 +31,7 @@ export function renderHud() {
 let shownScore = 0; // what the HUD displays (animates toward the engine score)
 export function resetScore() {
   shownScore = 0;
-  $('hud-score').textContent = '0';
+  setDigits($('hud-score'), '0');
 }
 export async function bumpScore() {
   const from = shownScore;
@@ -87,6 +87,7 @@ export function renderLevel() {
   const g = game();
   const c = g.current!;
   const s = sport();
+  liveShown = -1; // first frame of a level always paints
   hideResult();
   setViolation(false);
   $('link-line').innerHTML = `Played with <b>${esc(c.link.name)}</b>`;
@@ -158,6 +159,19 @@ export function setViolation(on: boolean) {
   }
 }
 
+// The live counter drains every frame; show it in steps of 10, at most ~12 updates/s, so it reads as a
+// steady countdown instead of flicker. The awarded points stay exact (the reveal shows them).
+const LIVE_STEP = 10;
+const LIVE_MIN_MS = 80;
+let liveShown = -1;
+let liveShownAt = 0;
+
+/** Set the live points readout (text or number) immediately, bypassing the throttle. */
+export function setLivePoints(text: string) {
+  liveShown = -1;
+  setDigits($('live-points'), text);
+}
+
 export function renderTimer() {
   const g = game();
   const c = g.current;
@@ -166,7 +180,13 @@ export function renderTimer() {
   setShotClock(c.timeLeft / c.timeLimit, c.timeLeft);
   if (!c.resolved) {
     const p = g.pointsFor(c);
-    $('live-points').textContent = p.points.toLocaleString();
+    const shown = Math.floor(p.points / LIVE_STEP) * LIVE_STEP;
+    const now = performance.now();
+    if (shown !== liveShown && (liveShown < 0 || now - liveShownAt >= LIVE_MIN_MS)) {
+      setDigits($('live-points'), shown.toLocaleString());
+      liveShown = shown;
+      liveShownAt = now;
+    }
     $('live-points').style.color = tierColor(p.tier);
     const mods: string[] = [];
     if (p.comboMult > 1) mods.push(`combo x${p.comboMult.toFixed(1)}`);

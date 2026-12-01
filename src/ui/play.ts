@@ -8,7 +8,7 @@ import { $, esc, pick, restartAnim, sleep, store } from './dom';
 import { labels, sfx, shotCtx, tierColor } from './presentation';
 import {
   buildShotClock, bumpScore, feedback, floatPoints, hideResult, overlay, renderChain, renderHints, renderHud,
-  renderLevel, renderTeams, renderTimer, resetScore, setShotClock, setViolation, show, showResult,
+  renderLevel, renderTeams, renderTimer, resetScore, setLivePoints, setShotClock, setViolation, show, showResult,
 } from './render';
 import { renderBoard, renderStart } from './start';
 import { boardId, game, sport, state } from './state';
@@ -87,7 +87,7 @@ async function renderAnchor(anchor: Player) {
   $('link-line').innerHTML = `Your player — every level played with them`;
   $('mystery-meta').textContent = [sport().positions?.[anchor.pos] || anchor.pos, `${game().totalLevels} notable teammates`].filter(Boolean).join(' · ');
   renderTeams(anchor.stints, { showYears: true });
-  $('live-points').textContent = '—';
+  setLivePoints('—');
   $('potential').innerHTML = '';
   setShotClock(1);
   await flipText($('mystery-name'), anchor.name, '', sfx.flip);
@@ -140,7 +140,7 @@ async function onCorrect(res: Extract<GuessResult, { result: 'correct' }>) {
     alt: res.alt ? `Also fits — we were thinking ${c.target.name}` : '',
   });
   floatPoints(res.points, color);
-  $('live-points').textContent = '+' + res.points.toLocaleString();
+  setLivePoints('+' + res.points.toLocaleString());
   renderHud();
   renderChain();
   bumpScore();
@@ -159,7 +159,7 @@ async function onMiss(reason: MissReason) {
   // No shot gets off on a violation/turnover: freeze the clock, buzz, flash red.
   if (reason === 'timeout') { sfx.timeout(); setViolation(true); } else sfx.turnover();
   $('card').classList.add('missed');
-  $('live-points').textContent = '0';
+  setLivePoints('0');
   $('live-points').style.color = 'var(--bad)';
   $('potential').innerHTML = '';
   renderHud();

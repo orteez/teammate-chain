@@ -20,6 +20,16 @@ export function restartAnim(el: Element, cls: string) {
   el.classList.add(cls);
 }
 
+/**
+ * Write a number into fixed-width digit cells. The pixel font's digits have different widths, so plain
+ * text makes a changing number (and anything beside it) shift sideways every update.
+ */
+export function setDigits(el: HTMLElement, text: string) {
+  if (el.dataset.digits === text) return;
+  el.dataset.digits = text;
+  el.innerHTML = [...text].map((c) => `<span class="d${/\d/.test(c) ? '' : ' p'}">${c}</span>`).join('');
+}
+
 export const prefersReducedMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** localStorage with a "pg:" prefix that never throws (private mode, blocked storage). */

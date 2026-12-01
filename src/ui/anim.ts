@@ -1,11 +1,11 @@
 /** Count-ups and split-flap text: the two signature reveal animations. */
-import { pick, prefersReducedMotion, restartAnim } from './dom';
+import { pick, prefersReducedMotion, restartAnim, setDigits } from './dom';
 
 /** Count a number up (or down) into an element, then slam it. `onTick` fires ~14×/s (scoreboard clicks). */
 export function countUp(el: HTMLElement, from: number, to: number, ms = 900, onTick?: () => void): Promise<void> {
   return new Promise((resolve) => {
     if (prefersReducedMotion() || from === to) {
-      el.textContent = to.toLocaleString();
+      setDigits(el, to.toLocaleString());
       resolve();
       return;
     }
@@ -14,7 +14,7 @@ export function countUp(el: HTMLElement, from: number, to: number, ms = 900, onT
     const step = (now: number) => {
       const k = Math.min(1, (now - t0) / ms);
       const eased = 1 - Math.pow(1 - k, 3);
-      el.textContent = Math.round(from + (to - from) * eased).toLocaleString();
+      setDigits(el, Math.round(from + (to - from) * eased).toLocaleString());
       if (now - lastTick > 70 && k < 1) { onTick?.(); lastTick = now; }
       if (k < 1) requestAnimationFrame(step);
       else { restartAnim(el, 'slam'); resolve(); }
