@@ -8,8 +8,27 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Chakra+Petch:wght@500;600;700&display=swap" rel="stylesheet" />
+  <!-- Opened straight from disk (file://)? Browsers block module scripts and bundled CSS there,
+       so explain how to run it instead of showing an unstyled page. Inline on purpose. -->
+  <style>
+    #file-warning { display: none; }
+    .file-mode body { margin: 0; background: #060911; color: #eaf0ff; font: 16px/1.5 system-ui, sans-serif; }
+    .file-mode #app, .file-mode .arena, .file-mode .scanlines { display: none !important; }
+    .file-mode #file-warning { display: block; max-width: 520px; margin: 12vh auto; padding: 24px; background: #0e1422; border: 2px solid #24304a; border-radius: 12px; }
+    #file-warning h1 { margin: 0 0 8px; font-size: 22px; color: #ff3d6e; }
+    #file-warning code { display: block; margin: 10px 0; padding: 10px 12px; background: #05070d; border-radius: 8px; color: #ffb320; font: 15px ui-monospace, monospace; }
+  </style>
+  <script>if (location.protocol === 'file:') document.documentElement.classList.add('file-mode');</script>
 </head>
 <body>
+  <div id="file-warning" role="alert">
+    <h1>Start the game with a local server</h1>
+    <p>This page was opened straight from disk, and browsers block the game's code and styles there.
+       From the project folder, run:</p>
+    <code>npm install<br>npm start</code>
+    <p>That opens the game in your browser at <b>http://localhost:5173</b>. To try the production build instead: <code>npm run build<br>npm run preview</code></p>
+  </div>
+
   <!-- ambient arena: sweeping lights + scanlines (purely decorative) -->
   <div class="arena" aria-hidden="true">
     <div class="beam beam-a"></div>

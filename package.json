@@ -4,6 +4,7 @@
   "type": "module",
   "description": "Sports trivia: name the teammate from the teams they played for, against the clock.",
   "scripts": {
+    "start": "vite --open",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",

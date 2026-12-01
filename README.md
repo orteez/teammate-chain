@@ -8,11 +8,12 @@ player was on. Type the name before the points drain away. Name every teammate f
 **Run it:**
 ```sh
 npm install
-npm run dev        # dev server with hot reload → http://localhost:5173
+npm start          # dev server + opens the game in your browser (http://localhost:5173)
 npm run build      # static site in dist/ (deploy that folder anywhere, e.g. Fly.io)
 npm run preview    # serve the built dist/ locally
 ```
 TypeScript + Vite, no UI framework (see ADR 14). Each sport's data is its own chunk and loads only when picked.
+Opening `index.html` straight from disk won't work (browsers block module scripts on `file://`); the page says so.
 
 ## Eras (difficulty)
 Pick an era on the start screen. The starting player is a star whose career midpoint falls in that era.

@@ -320,6 +320,19 @@ const scenarios: Record<string, (browser: Browser) => Promise<TestPage>> = {
     return page;
   },
 
+  async 'Opened from disk (file://): shows how to run instead of a broken page'(browser: Browser) {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = (await ctx.newPage()) as TestPage;
+    page.errors = []; // module/CSS load failures are expected here
+    await page.goto('file://' + path.join(ROOT, 'dist', 'index.html'));
+    await page.waitForTimeout(300);
+    assert.ok(await page.locator('#file-warning').isVisible(), 'warning visible');
+    assert.match(await page.locator('#file-warning').innerText(), /npm start/);
+    assert.equal(await page.locator('#app').isVisible(), false, 'broken app hidden');
+    await shot(page, 'file-warning');
+    return page;
+  },
+
   async 'Sounds: every sound renders audio without clipping'(browser: Browser) {
     const page = await openPage(browser);
     await page.waitForFunction(() => !!window.__sound);
