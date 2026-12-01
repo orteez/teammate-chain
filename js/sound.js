@@ -84,8 +84,8 @@
   /** Rim clank: inharmonic metal partials ringing out, plus the impact click. */
   S.clank = (ctx, out, t) => {
     const partials = [[466, 0.9, 0.35], [1187, 0.55, 0.28], [2131, 0.35, 0.2], [3310, 0.2, 0.12], [5020, 0.1, 0.08]];
-    for (const [f, d, v] of partials) chain(osc(ctx, 'sine', f, t, d), env(ctx, t, { a: 0.002, peak: v * 0.7, d }), out);
-    chain(noise(ctx, t, 0.04), filter(ctx, 'highpass', 2500), env(ctx, t, { a: 0.001, peak: 0.5, d: 0.04 }), out);
+    for (const [f, d, v] of partials) chain(osc(ctx, 'sine', f, t, d), env(ctx, t, { a: 0.002, peak: v * 0.55, d }), out);
+    chain(noise(ctx, t, 0.04), filter(ctx, 'highpass', 2500), env(ctx, t, { a: 0.001, peak: 0.35, d: 0.04 }), out);
     S.dribble(ctx, out, t + 0.38, 0.5); // ball drops off the rim
     return 0.9;
   };
@@ -94,8 +94,8 @@
   S.dribble = (ctx, out, t, vol = 1) => {
     const o = osc(ctx, 'sine', 160, t, 0.16);
     o.frequency.exponentialRampToValueAtTime(52, t + 0.12);
-    chain(o, env(ctx, t, { a: 0.002, peak: 0.9 * vol, d: 0.16 }), out);
-    chain(noise(ctx, t, 0.05), filter(ctx, 'lowpass', 1600), env(ctx, t, { a: 0.001, peak: 0.35 * vol, d: 0.05 }), out);
+    chain(o, env(ctx, t, { a: 0.002, peak: 0.62 * vol, d: 0.16 }), out);
+    chain(noise(ctx, t, 0.05), filter(ctx, 'lowpass', 1600), env(ctx, t, { a: 0.001, peak: 0.22 * vol, d: 0.05 }), out);
     return 0.2;
   };
 
@@ -134,7 +134,7 @@
     const bd = ctx.createGain();
     bd.gain.value = 0.25;
     buzz.connect(bd).connect(amp.gain);
-    chain(amp, bp, env(ctx, t, { a: 0.008, peak: 0.3, hold: len - 0.05, d: 0.04 }), out);
+    chain(amp, bp, env(ctx, t, { a: 0.008, peak: 0.25, hold: len - 0.05, d: 0.04 }), out);
     for (const f of [440, 443.5, 880]) osc(ctx, 'square', f, t, len).connect(amp);
     return len + 0.05;
   };
@@ -224,7 +224,7 @@
 
   /** Baseball: wood bat crack — sharp broadband snap + short woody resonance. */
   S.batCrack = (ctx, out, t) => {
-    chain(noise(ctx, t, 0.03), filter(ctx, 'highpass', 1800), env(ctx, t, { a: 0.0008, peak: 0.45, d: 0.03 }), out);
+    chain(noise(ctx, t, 0.03), filter(ctx, 'highpass', 1800), env(ctx, t, { a: 0.0008, peak: 0.32, d: 0.03 }), out);
     for (const [f, d, v] of [[1180, 0.12, 0.2], [2350, 0.07, 0.12], [620, 0.09, 0.15]]) chain(osc(ctx, 'triangle', f, t, d), env(ctx, t, { a: 0.001, peak: v, d }), out);
     return 0.15;
   };
@@ -233,8 +233,8 @@
   S.mittPop = (ctx, out, t) => {
     const o = osc(ctx, 'sine', 210, t, 0.08);
     o.frequency.exponentialRampToValueAtTime(90, t + 0.07);
-    chain(o, env(ctx, t, { a: 0.001, peak: 0.8, d: 0.08 }), out);
-    chain(noise(ctx, t, 0.05), filter(ctx, 'bandpass', 900, 1.2), env(ctx, t, { a: 0.001, peak: 0.6, d: 0.05 }), out);
+    chain(o, env(ctx, t, { a: 0.001, peak: 0.6, d: 0.08 }), out);
+    chain(noise(ctx, t, 0.05), filter(ctx, 'bandpass', 900, 1.2), env(ctx, t, { a: 0.001, peak: 0.45, d: 0.05 }), out);
     return 0.1;
   };
 
@@ -242,8 +242,8 @@
   S.kick = (ctx, out, t) => {
     const o = osc(ctx, 'sine', 120, t, 0.14);
     o.frequency.exponentialRampToValueAtTime(48, t + 0.12);
-    chain(o, env(ctx, t, { a: 0.001, peak: 1, d: 0.14 }), out);
-    chain(noise(ctx, t, 0.04), filter(ctx, 'lowpass', 700), env(ctx, t, { a: 0.001, peak: 0.5, d: 0.04 }), out);
+    chain(o, env(ctx, t, { a: 0.001, peak: 0.68, d: 0.14 }), out);
+    chain(noise(ctx, t, 0.04), filter(ctx, 'lowpass', 700), env(ctx, t, { a: 0.001, peak: 0.3, d: 0.04 }), out);
     return 0.16;
   };
 
