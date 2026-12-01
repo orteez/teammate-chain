@@ -1,0 +1,72 @@
+/* =========================================================
+   Basketball theme — hardwood court, bouncing ball, hoop
+   (active when <body class="theme-basketball">)
+   ========================================================= */
+
+/* ---------- hardwood floor (perspective court under the arena lights) ---------- */
+.bb-floor {
+  position: absolute; left: -35%; right: -35%; bottom: -12vh; height: 110vh;
+  transform: perspective(760px) rotateX(54deg); transform-origin: 50% 100%;
+}
+.bb-boards {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(ellipse 60% 45% at 50% 35%, rgba(255,240,210,.22), transparent 70%),          /* gloss */
+    repeating-linear-gradient(90deg, rgba(70,30,6,.38) 0 1.5px, transparent 1.5px 44px),           /* board seams */
+    repeating-linear-gradient(0deg, transparent 0 190px, rgba(70,30,6,.28) 190px 191.5px),         /* plank ends */
+    repeating-linear-gradient(90deg, rgba(255,255,255,.035) 0 3px, rgba(0,0,0,.035) 3px 7px, transparent 7px 12px), /* grain */
+    linear-gradient(180deg, #b77a40 0%, #d7a065 45%, #c48749 100%);
+}
+.bb-lines { position: absolute; inset: 0; width: 100%; height: 100%; }
+.bb-lines path, .bb-lines rect, .bb-lines circle { fill: none; stroke: rgba(255,255,255,.75); stroke-width: 3; vector-effect: non-scaling-stroke; }
+.bb-lines .paint { fill: rgba(150,28,40,.55); }
+/* fade the floor into the dark arena so the UI stays readable */
+.bb-floor::after { content: ''; position: absolute; inset: 0;
+  background: linear-gradient(0deg, rgba(6,9,17,.08) 0%, rgba(6,9,17,.3) 35%, rgba(6,9,17,.8) 75%, rgba(6,9,17,.98) 100%); }
+.theme-basketball .crowd { bottom: auto; top: 0; height: 30vh; }
+
+/* ---------- bouncing ball ---------- */
+.bb-bouncer { position: relative; width: 46px; height: 96px; margin: 0 auto; }
+.bb-ball { position: absolute; left: 0; bottom: 8px; width: 46px; height: 46px; transform-origin: 50% 100%; }
+.bb-ball svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 0 10px rgba(255,120,40,.35)); }
+.bb-shadow { position: absolute; left: 6px; right: 6px; bottom: 2px; height: 8px; border-radius: 50%; background: rgba(0,0,0,.55); filter: blur(2px); }
+.bb-bouncer.idle { margin-top: 6px; margin-bottom: -18px; }
+.bb-bouncer.idle .bb-ball { animation: bb-bounce .9s cubic-bezier(.5,0,.5,1) infinite; }
+.bb-bouncer.idle .bb-shadow { animation: bb-shadow .9s cubic-bezier(.5,0,.5,1) infinite; }
+/* the dribble: floor contact at 0%/100% (squash), apex at 50% */
+@keyframes bb-bounce {
+  0%, 100% { transform: translateY(0) scale(1.12, .86); }
+  10%, 90% { transform: translateY(-8px) scale(.96, 1.04); }
+  50%      { transform: translateY(-46px) rotate(140deg) scale(1); }
+}
+@keyframes bb-shadow { 0%, 100% { transform: scale(1); opacity: .7; } 50% { transform: scale(.45); opacity: .25; } }
+
+/* countdown: one dribble per beat, number above */
+.bb-count { display: flex; flex-direction: column; align-items: center; }
+.bb-count .bb-bouncer { width: 64px; height: 120px; }
+.bb-count .bb-ball { width: 64px; height: 64px; animation: bb-dribble .52s cubic-bezier(.5,0,.5,1) both; }
+.bb-count .bb-shadow { animation: bb-shadow .52s cubic-bezier(.5,0,.5,1) both; }
+@keyframes bb-dribble {
+  0%   { transform: translateY(0) scale(1.15, .84); }
+  12%  { transform: translateY(-10px) scale(.95, 1.05); }
+  50%  { transform: translateY(-52px) rotate(120deg) scale(1); }
+  100% { transform: translateY(0) rotate(180deg) scale(1.1, .9); }
+}
+
+/* ---------- shot scene: hoop + flying ball ---------- */
+.court { position: relative; }
+.bb-scene { position: absolute; inset: 0; z-index: 6; pointer-events: none; display: none; overflow: visible; }
+.bb-hoop { position: absolute; }
+.bb-hoop svg { width: 100%; height: auto; display: block; overflow: visible; }
+.bb-hoop.back { z-index: 1; filter: drop-shadow(0 6px 14px rgba(0,0,0,.6)); }
+.bb-hoop.front { z-index: 3; }
+.bb-net { transform-box: fill-box; transform-origin: 50% 0; }
+.bb-shot-ball { position: absolute; left: 0; top: 0; width: 34px; height: 34px; z-index: 2; will-change: transform; }
+.bb-shot-ball svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 4px 6px rgba(0,0,0,.5)); }
+
+/* dim the jumbotron content while the shot is in the air */
+.theme-basketball .jumbotron.shooting > :not(.result) { opacity: .25; transition: opacity .15s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .bb-scene { display: none !important; }
+}

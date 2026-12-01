@@ -1,0 +1,86 @@
+/* =========================================================
+   Football theme — turf field, end zone, goalposts, spiraling ball
+   (active when <body class="theme-football">)
+   ========================================================= */
+
+/* ---------- turf field (perspective, under the stadium lights) ---------- */
+.fb-field {
+  position: absolute; left: -35%; right: -35%; bottom: -12vh; height: 110vh;
+  transform: perspective(760px) rotateX(54deg); transform-origin: 50% 100%;
+}
+.fb-turf {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(ellipse 60% 45% at 50% 35%, rgba(220,255,220,.14), transparent 70%),        /* lights on the grass */
+    repeating-linear-gradient(0deg, rgba(255,255,255,.8) 0 3px, transparent 3px 88px),           /* yard lines */
+    repeating-linear-gradient(0deg, #2f8a3a 0 88px, #287a33 88px 176px),                          /* mowing stripes */
+    #2a7d35;
+  background-blend-mode: normal;
+}
+.fb-turf::after { /* blade texture */
+  content: ''; position: absolute; inset: 0; opacity: .25;
+  background: repeating-linear-gradient(90deg, rgba(0,0,0,.25) 0 1px, transparent 1px 4px), repeating-linear-gradient(0deg, rgba(255,255,255,.08) 0 1px, transparent 1px 5px);
+}
+.fb-endzone {
+  position: absolute; left: 0; right: 0; top: 0; height: 17.5%;
+  background: repeating-linear-gradient(45deg, rgba(255,255,255,.1) 0 14px, transparent 14px 28px), #1b3f8f;
+  display: grid; place-items: center;
+}
+.fb-endzone span { font: 700 clamp(22px, 6vw, 46px) var(--font-led); letter-spacing: 12px; color: rgba(255,255,255,.75); }
+.fb-marks { position: absolute; inset: 0; width: 100%; height: 100%; }
+.fb-marks path { fill: none; stroke: rgba(255,255,255,.85); stroke-width: 3; vector-effect: non-scaling-stroke; }
+.fb-marks .hash { stroke-width: 2; }
+.fb-marks .goal { stroke-width: 5; }
+.fb-far-posts { position: absolute; left: 50%; top: 2%; width: 9%; transform: translateX(-50%); opacity: .9; }
+.fb-far-posts svg { width: 100%; height: auto; display: block; overflow: visible; }
+.fb-field::after { content: ''; position: absolute; inset: 0;
+  background: linear-gradient(0deg, rgba(6,9,17,.08) 0%, rgba(6,9,17,.3) 35%, rgba(6,9,17,.8) 75%, rgba(6,9,17,.98) 100%); }
+.theme-football .crowd { bottom: auto; top: 0; height: 30vh; }
+
+/* goalpost strokes (shared by the far posts and the cut-scene posts) */
+.fb-posts path { fill: none; stroke: #ffd21f; filter: drop-shadow(0 0 4px rgba(255,210,31,.55)); }
+.fb-up { stroke-width: 5; }
+.fb-bar { stroke-width: 6; }
+.fb-neck { stroke-width: 7; }
+
+/* ---------- tossed / spiraling football ---------- */
+.fb-toss { position: relative; width: 60px; height: 100px; margin: 0 auto; }
+.fb-ball { position: absolute; left: 0; bottom: 10px; width: 60px; height: 36px; transform-origin: 50% 50%; }
+.fb-ball svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 0 10px rgba(200,120,60,.35)); }
+.fb-shadow { position: absolute; left: 10px; right: 10px; bottom: 2px; height: 7px; border-radius: 50%; background: rgba(0,0,0,.55); filter: blur(2px); }
+.fb-toss.idle { margin-top: 6px; margin-bottom: -18px; }
+.fb-toss.idle .fb-ball { animation: fb-float 1.6s ease-in-out infinite, fb-spiral .35s linear infinite; }
+.fb-toss.idle .fb-shadow { animation: fb-shadow 1.6s ease-in-out infinite; }
+@keyframes fb-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -40px; } }
+/* spiral: the laces roll around the long axis — fake it with a vertical squash + slight tilt */
+@keyframes fb-spiral { 0% { transform: rotate(-24deg) scaleY(1); } 50% { transform: rotate(-20deg) scaleY(.72); } 100% { transform: rotate(-24deg) scaleY(1); } }
+@keyframes fb-shadow { 0%, 100% { transform: scale(1); opacity: .65; } 50% { transform: scale(.55); opacity: .25; } }
+
+/* countdown: one snap/toss per beat */
+.fb-count { display: flex; flex-direction: column; align-items: center; }
+.fb-count .fb-toss { width: 80px; height: 120px; }
+.fb-count .fb-ball { width: 80px; height: 48px; animation: fb-pop .52s cubic-bezier(.3,0,.5,1) both, fb-spiral .26s linear 2; }
+.fb-count .fb-shadow { animation: fb-shadow .52s ease-in-out both; }
+@keyframes fb-pop { 0% { translate: 0 0; } 50% { translate: 0 -50px; } 100% { translate: 0 0; } }
+
+/* ---------- kick cut-scene ---------- */
+.court { position: relative; }
+.fb-scene { position: absolute; inset: 0; z-index: 6; pointer-events: none; display: none; overflow: visible; }
+.fb-goal { position: absolute; transform-origin: 50% 100%; }
+.fb-goal svg { width: 100%; height: auto; display: block; overflow: visible; }
+.fb-goal.good .fb-posts path { stroke: #fff6b0; filter: drop-shadow(0 0 10px #ffd21f) drop-shadow(0 0 22px rgba(255,210,31,.7)); transition: all .15s; }
+.fb-goal.doink .fb-up-l { stroke: #ff4d5e; filter: drop-shadow(0 0 10px #ff4d5e); }
+.fb-shot-ball { position: absolute; left: 0; top: 0; width: 40px; height: 40px; will-change: transform; }
+.fb-shot-ball svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 4px 6px rgba(0,0,0,.5)); }
+.theme-football .jumbotron.shooting > :not(.result) { opacity: .25; transition: opacity .15s; }
+
+/* ---------- lives as footballs ---------- */
+.theme-football .life { width: 20px; height: 12px; border-radius: 50%; background: radial-gradient(ellipse at 40% 35%, #b8693a, #7a3e18 70%); box-shadow: 0 0 6px rgba(200,110,50,.55); }
+.theme-football .life::after { inset: 4px 6px; border-radius: 0;
+  background: linear-gradient(#f3ece0, #f3ece0) center / 100% 1px no-repeat, repeating-linear-gradient(90deg, #f3ece0 0 1px, transparent 1px 3px) center / 100% 4px no-repeat; }
+.theme-football .life.lost { background: #1b2234; box-shadow: none; }
+.theme-football .life.lost::after { opacity: .25; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fb-scene { display: none !important; }
+}

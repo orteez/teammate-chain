@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Teammate Chain</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Chakra+Petch:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="css/themes/basketball.css" />
+  <link rel="stylesheet" href="css/themes/football.css" />
+</head>
+<body>
+  <!-- ambient arena: sweeping lights + scanlines (purely decorative) -->
+  <div class="arena" aria-hidden="true">
+    <div class="beam beam-a"></div>
+    <div class="beam beam-b"></div>
+    <div class="crowd"></div>
+  </div>
+  <div class="scanlines" aria-hidden="true"></div>
+
+  <div id="app">
+    <!-- START -->
+    <section id="screen-start" class="screen active">
+      <h1 class="logo"><span class="led">TEAMMATE</span><span class="led hot">CHAIN</span></h1>
+      <p class="tagline">Name the teammate from their teams alone. Faster = more points.</p>
+
+      <div class="sport-picker" id="sport-picker"></div>
+      <div class="mode-label">Era / difficulty</div>
+      <div class="mode-picker" id="mode-picker"></div>
+
+      <button class="btn primary big bob" id="btn-start">▶ TIP OFF</button>
+
+      <details class="howto">
+        <summary>How to play</summary>
+        <ol>
+          <li>Pick an era. A random star from that era is picked and revealed. Older eras are harder and pay more.</li>
+          <li>Each level hides someone who <b>played with that player</b> — you only see the teams the mystery player was on.</li>
+          <li>Every level has a <b>max score</b> that drains down the clock: <span id="howto-tiers"></span>. Wrong guesses cost <b>3s</b>.</li>
+          <li>Run out the clock and you lose a life. Three strikes and you're done.</li>
+          <li>Answer in a row for a combo multiplier. Stars come first; deeper cuts and less info as you climb.</li>
+        </ol>
+      </details>
+
+      <div class="board" id="start-board"></div>
+    </section>
+
+    <!-- GAME -->
+    <section id="screen-game" class="screen">
+      <header class="hud">
+        <div class="hud-panel">
+          <label>Score</label>
+          <b class="led" id="hud-score">0</b>
+        </div>
+        <div class="hud-center">
+          <div class="hud-level"><span class="led" id="hud-level">1</span><small id="hud-stage">Rookie</small></div>
+          <div class="lives" id="hud-lives"></div>
+        </div>
+        <div class="hud-panel right">
+          <label>Combo</label>
+          <b class="led" id="hud-combo">x1.0</b>
+        </div>
+        <button class="icon-btn" id="btn-mute" title="Toggle sound">🔊</button>
+      </header>
+
+      <div class="chain" id="chain"></div>
+
+      <div class="court">
+        <div class="jumbotron" id="card">
+          <div class="link-line" id="link-line"></div>
+          <div class="mystery-name" id="mystery-name" aria-live="polite">???</div>
+          <div class="mystery-meta" id="mystery-meta"></div>
+          <div class="teams" id="teams"></div>
+          <div class="points-row">
+            <div class="live-points"><span class="led" id="live-points">0</span><small>pts</small></div>
+            <div class="potential" id="potential"></div>
+          </div>
+          <div class="result" id="result" hidden></div>
+        </div>
+
+        <div class="shotclock" id="shotclock" aria-hidden="true">
+          <div class="sc-zones" id="sc-zones"></div>
+          <div class="sc-marker" id="sc-marker"><span></span></div>
+        </div>
+      </div>
+
+      <div class="feedback" id="feedback" aria-live="polite"></div>
+
+      <div class="hint-row">
+        <button class="chip-btn" data-hint="pos">Position</button>
+        <button class="chip-btn" data-hint="years">Years</button>
+        <button class="chip-btn" data-hint="initials">Initials</button>
+        <button class="chip-btn danger" id="btn-skip">Skip −1 life</button>
+      </div>
+
+      <!-- thumb-zone dock -->
+      <div class="dock">
+        <div class="ring" id="ring">
+          <svg viewBox="0 0 44 44"><circle class="ring-bg" cx="22" cy="22" r="19" /><circle class="ring-fg" id="ring-fg" cx="22" cy="22" r="19" /></svg>
+          <span class="led" id="ring-text">30</span>
+        </div>
+        <div class="input-wrap">
+          <ul class="suggestions" id="suggestions"></ul>
+          <input id="guess" type="text" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go" placeholder="Type a player…" />
+        </div>
+        <button class="btn primary shoot" id="btn-shoot">SHOOT</button>
+        <button class="btn primary next" id="btn-next" hidden><span>NEXT ▶</span><i class="next-bar" id="next-bar"></i></button>
+      </div>
+
+      <div class="overlay" id="overlay"></div>
+    </section>
+
+    <!-- GAME OVER -->
+    <section id="screen-over" class="screen">
+      <h2 class="led" id="over-title">FINAL</h2>
+      <div class="final-score led" id="final-score">0</div>
+      <div class="new-best" id="new-best">NEW BEST!</div>
+      <div class="stats" id="final-stats"></div>
+      <form class="submit-score" id="submit-score">
+        <label for="player-name">You made the leaderboard! Enter your name</label>
+        <div class="row">
+          <input id="player-name" maxlength="16" autocomplete="nickname" placeholder="Your name" />
+          <button class="btn primary" type="submit">Save</button>
+        </div>
+      </form>
+      <div class="board" id="over-board"></div>
+      <h3 id="over-note"></h3>
+      <div class="final-chain" id="final-chain"></div>
+      <div class="actions">
+        <button class="btn primary big" id="btn-again">▶ RUN IT BACK</button>
+        <button class="btn ghost" id="btn-menu">Menu</button>
+      </div>
+    </section>
+  </div>
+
+  <script src="js/sports/registry.js"></script>
+  <script src="js/sports/nba.js"></script>
+  <script src="js/sports/nfl.js"></script>
+  <script src="js/sports/mlb.js"></script>
+  <script src="js/sports/nhl.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/sound.js"></script>
+  <script src="js/themes/themes.js"></script>
+  <script src="js/themes/basketball.js"></script>
+  <script src="js/themes/football.js"></script>
+  <script src="js/leaderboard.js"></script>
+  <script src="js/ui.js"></script>
+</body>
+</html>
