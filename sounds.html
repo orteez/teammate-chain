@@ -4,8 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Sound Board</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%80%3C/text%3E%3C/svg%3E" />
   <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Chakra+Petch:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
   <style>
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 18px; }
     .grid .btn { height: 64px; font-size: 13px; }
@@ -20,21 +20,6 @@
     <p style="text-align:center">Every sound is synthesized in <code>js/sound.js</code> — no audio files. <a href="index.html">Back to the game</a></p>
     <div id="groups"></div>
   </div>
-  <script src="js/sound.js"></script>
-  <script>
-    const groups = {
-      'NBA (by shot-clock tier)': [['swish', 'Swish'], ['fastbreak', 'Fast break'], ['jumper', 'Jumper'], ['buzzerBeater', 'Buzzer beater']],
-      'Misses': [['brick', 'Brick (rim clank + groan)'], ['timeout', 'Shot clock violation (buzzer)'], ['turnover', 'Turnover (whistle)']],
-      'Game flow': [['countdown', 'Countdown dribble'], ['tipOff', 'Tip-off whistle'], ['stageUp', 'New stage'], ['gameOver', 'Final horn'], ['newBest', 'New best (crowd)']],
-      'NFL': [['touchdown', 'Touchdown'], ['firstDown', 'First down'], ['fieldGoal', 'Field goal'], ['hailMary', 'Hail Mary'], ['incomplete', 'Incomplete'], ['delayOfGame', 'Delay of game'], ['hut', 'Hut!']],
-      'MLB': [['homeRun', 'Home run'], ['double', 'Double'], ['single', 'Single'], ['walkOff', 'Walk-off'], ['strike', 'Strike'], ['batCrack', 'Bat crack'], ['mittPop', 'Mitt pop']],
-      'UI': [['tick', 'Scoreboard tick'], ['clockBeep', 'Last-5s beep'], ['blip', 'Soft blip']],
-    };
-    const root = document.getElementById('groups');
-    for (const [title, items] of Object.entries(groups)) {
-      root.insertAdjacentHTML('beforeend', `<h2>${title}</h2><div class="grid">${items.map(([id, label]) => `<button class="btn primary" data-s="${id}">${label}</button>`).join('')}</div>`);
-    }
-    root.addEventListener('click', (e) => { const b = e.target.closest('[data-s]'); if (b) PG.sound.play(b.dataset.s); });
-  </script>
+  <script type="module" src="/src/sound-board.ts"></script>
 </body>
 </html>

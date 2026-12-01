@@ -1,14 +1,23 @@
 {
   "name": "teammate-chain",
   "private": true,
+  "type": "module",
   "description": "Sports trivia: name the teammate from the teams they played for, against the clock.",
   "scripts": {
-    "validate": "node tools/validate.js",
-    "test:e2e": "node tests/e2e.js",
-    "test": "npm run validate && npm run test:e2e",
-    "data:nba": "./tools/fetch-nba.sh && node tools/build-nba.js && node tools/validate.js nba"
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tests",
+    "validate": "tsx tools/validate.ts",
+    "test:e2e": "vite build && tsx tests/e2e.ts",
+    "test": "npm run typecheck && npm run validate && npm run test:e2e",
+    "data:nba": "./tools/fetch-nba.sh && tsx tools/build-nba.ts && tsx tools/validate.ts nba"
   },
   "devDependencies": {
-    "playwright-core": "1.49.1"
+    "@types/node": "22.10.1",
+    "playwright-core": "1.49.1",
+    "tsx": "4.19.2",
+    "typescript": "5.7.2",
+    "vite": "6.0.3"
   }
 }

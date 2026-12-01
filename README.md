@@ -5,7 +5,14 @@ who **played with that player** (at least one season on the same team) and shows
 player was on. Type the name before the points drain away. Name every teammate for a completion bonus
 (1,000 per remaining life).
 
-**Run it:** open `index.html` in a browser. No build step and no server needed.
+**Run it:**
+```sh
+npm install
+npm run dev        # dev server with hot reload → http://localhost:5173
+npm run build      # static site in dist/ (deploy that folder anywhere, e.g. Fly.io)
+npm run preview    # serve the built dist/ locally
+```
+TypeScript + Vite, no UI framework (see ADR 14). Each sport's data is its own chunk and loads only when picked.
 
 ## Eras (difficulty)
 Pick an era on the start screen. The starting player is a star whose career midpoint falls in that era.
@@ -27,7 +34,7 @@ Each era has its own leaderboard.
 - A wrong guess removes **3 seconds** from the clock. Hints cost 25% of the level's points each.
 - Running out of time or skipping costs a ❤️. You have three lives.
 
-## Difficulty stages within a game (`STAGES` in `js/engine.js`)
+## Difficulty stages within a game (`STAGES` in `src/core/engine.ts`)
 Player tiers come from a fame score (All-Star picks, All-NBA teams, MVP voting, Hall of Fame, win shares, games played),
 ranked **within each player's own era**. Tier 1 = icon, 2 = star, 3 = rotation player, 4 = deep cut.
 Deep cuts are never the mystery player, but you can still type them as answers.
@@ -49,17 +56,17 @@ Arena-scoreboard theme (Silkscreen LED type + Chakra Petch, from Google Fonts, w
 - **Reveal**: the name split-flaps in, the tier banner slams over the jumbotron with a one-liner, and points count up into the score. Tap **NEXT** or press Enter/Space to skip the pause.
 - **Misses**: wrong guesses are a BRICK (rim shake, −3s); unknown names get a gentle no-penalty note; timeouts and skips show SHOT CLOCK VIOLATION / TURNOVER.
 - Ambient arena lights, crowd flashes and idle chip motion are CSS-only and switch off under `prefers-reduced-motion`.
-- Speed tier names/lines live in `DEFAULT_SPEED_TIERS` (`js/engine.js`); a sport can override them with `speedTiers`.
+- Speed tier names/lines live in `DEFAULT_SPEED_TIERS` (`src/core/engine.ts`); a sport can override them with `speedTiers`.
 
 ## Sounds
-`js/sound.js` synthesizes a basketball sound kit with WebAudio (no audio files): net swish, rim clank + crowd groan,
+`src/audio/sound.ts` synthesizes a basketball sound kit with WebAudio (no audio files): net swish, rim clank + crowd groan,
 arena horn, referee whistle, sneaker squeaks, dribbles, crowd cheers, shot-clock beeps. Open **`sounds.html`** to audition them.
 Each speed tier has its own moment: Swish (swish + cheer), Fast Break (squeaks + swish), Jumper (rim roll + swish),
 Buzzer Beater (horn + swish + big crowd).
 
 ## Themes (per sport)
-A sport picks a theme with `theme: '<id>'` in `registerSport`. Themes live in `js/themes/<id>.js` + `css/themes/<id>.css`
-and implement the interface documented in `js/themes/themes.js`: background/decor (`mount`), countdown markup,
+A sport picks a theme with `theme: '<id>'` in `defineSport`. Themes live in `src/themes/<id>.ts` + `src/themes/<id>.css`
+(registered in `src/themes/index.ts`) and implement the `Theme` interface in `src/themes/themes.ts`: background/decor (`mount`), countdown markup,
 the score cut-scene (`shot(kind, ctx)`, calling `ctx.onContact` at impact so sounds sync) and a moment→sound map.
 Missing themes fall back to the plain arena.
 
@@ -80,13 +87,14 @@ quick; Field Goal: end-over-end) and the posts light up. Wrong guesses doink off
 | `hockey` | ice with blue/red lines + boards | puck sliding | slap shot → puck into the net, goal light flashes | ringing the post, save by goalie | SNIPE · BREAKAWAY · WRISTER · BUZZER GOAL |
 
 ## Leaderboard
-`js/leaderboard.js` exposes an async `list / qualifies / submit` API. Right now it's backed by `localStorage`
+`src/core/leaderboard.ts` exposes an async `list / qualifies / submit` API. Right now it's backed by `localStorage`
 (top 10 per sport, per browser). To make it global, implement the same three methods against your own API
 (for example Supabase, Firebase, or a small server) and assign the new object to `PG.leaderboard`. The game code doesn't change.
 A real online board will also need server-side validation, because client-reported scores can be faked.
 
 ## Adding a sport (NFL / MLB / NHL)
-Stubs already exist in `js/sports/`. Fill in `teams` and `rawPlayers` and remove `comingSoon: true`:
+Data files live in `src/sports/<id>.ts` (`export default defineSport({...})`) and are listed in `src/sports/index.ts`.
+Fill in `teams` and `rawPlayers`, remove `comingSoon: true`, and turn on its flag in `src/core/flags.ts`:
 ```js
 "Full Name|POS|TIER|TEAM:from-to,TEAM:from-to|Alias;Other alias"
 ```
@@ -94,10 +102,10 @@ Stubs already exist in `js/sports/`. Fill in `teams` and `rawPlayers` and remove
 - Two players are teammates if they share a team in at least one season key.
 - Optionally override `seasonSpan`, `teamName`, `teamColors` and `positions` (see `nba.js`).
 
-Then run `node tools/validate.js` to check team codes, duplicates and aliases, find isolated players, and simulate 300 full games.
+Then run `npm run validate` to check team codes, duplicates and aliases, find isolated players, and simulate 300 full games.
 
 ## NFL & MLB (starter sets)
-`js/sports/nfl.js` (~73 players) and `js/sports/mlb.js` (~67 players) are hand-curated, current through the 2025 season,
+`src/sports/nfl.ts` (~73 players) and `src/sports/mlb.ts` (~67 players) are hand-curated, current through the 2025 season,
 clustered around a few franchises (Patriots/Bucs, Colts/Broncos, Chiefs/49ers, Rams/Lions… · Yankees, Red Sox, Cubs,
 Dodgers/Angels, Cardinals, Astros…) so players connect. All teams are defined (incl. relocated ones like OAK/SD/STL Raiders/
 Chargers/Rams and the Montreal Expos), so careers are accurate even outside the clusters. Season keys are calendar years.
@@ -116,40 +124,42 @@ automatically as players are added. Each sport supplies its own vocabulary in it
 (`labels`, `speedTiers`, `missOutcomes`, `sounds`, `minTeammates` in `registerSport`.)
 
 ## NBA data
-`js/sports/nba.js` is **generated**. It covers every NBA and BAA player since 1946–47 (5,156 players, 74 team codes, ABA excluded),
+`src/sports/nba.ts` is **generated**. It covers every NBA and BAA player since 1946–47 (5,156 players, 74 team codes, ABA excluded),
 built from Basketball-Reference data republished at github.com/sumitrodatta/bball-reference-datasets.
 
 To refresh it (for example, mid-season):
 ```sh
 ./tools/fetch-nba.sh          # downloads CSVs into data/raw/ (~10 MB)
-node tools/build-nba.js       # regenerates js/sports/nba.js
-node tools/validate.js nba    # checks data + simulates games in every era
+npx tsx tools/build-nba.ts    # regenerates src/sports/nba.ts
+npx tsx tools/validate.ts nba # checks data + simulates games in every era
+# or all three: npm run data:nba
 ```
 Teammates are worked out by season: two players count as teammates if they were on the same team in the same season.
 A player traded mid-season counts as a teammate of both rosters for that year.
 Nicknames people type (Shaq, KD, Magic Johnson, …) are in `ALIASES` in `tools/build-nba.js`.
 
 ## Feature flags
-Which sports appear is controlled in `js/flags.js` (`sport.nba`, `sport.nfl`, `sport.mlb`, `sport.nhl`; NHL is off).
+Which sports appear is controlled in `src/core/flags.ts` (`sport.nba`, `sport.nfl`, `sport.mlb`, `sport.nhl`; NHL is off).
 To try a hidden sport in your browser: open the game with `?flags=sport.nhl` (or `-sport.mlb` to hide one);
 `?flags=reset` clears overrides. See ADR 13.
 
 ## Tests
 ```sh
-npm install                                  # once (dev-only: playwright-core)
+npm install                                  # once
 npx playwright-core install chromium         # once, or set CHROME_PATH to a local Chrome
-npm test                                     # data validation + browser end-to-end tests
-node tests/e2e.js nfl                        # run scenarios whose name matches "nfl"
+npm test                                     # typecheck + data validation + build + browser tests
+npx tsx tests/e2e.ts nfl                     # scenarios matching "nfl" (after `npm run build`)
 ```
-The end-to-end tests drive the real game in headless Chromium at phone size (NBA full game, stage ramp, reduced motion,
+The end-to-end tests serve the built site with `vite preview` and drive it in headless Chromium at phone size (NBA full game, stage ramp, reduced motion,
 NFL, MLB, theme switching, every sound rendered offline). Screenshots land in `test-results/`.
 GitHub Actions runs `npm test` on every push and pull request.
 
 ## Files
-- `js/engine.js`: game rules, teammate graph, scoring. No DOM code; runs in Node.
-- `js/ui.js`: rendering, timer loop, autocomplete, sounds. Add `?debug` to the URL to expose `window.__pg()`.
-- `js/leaderboard.js`: leaderboard storage.
-- `js/sports/*.js`: per-sport data.
-- `js/sound.js`, `sounds.html`: synthesized sound kit and sound board.
-- `js/themes/`, `css/themes/`: per-sport themes.
+- `src/core/`: `engine.ts` (rules, teammate graph, scoring; no DOM, runs in Node), `flags.ts`, `leaderboard.ts`.
+- `src/sports/`: `index.ts` catalog (lazy loaders), `registry.ts` (`defineSport`), one data file per sport.
+- `src/ui/`: `app.ts` boot, `start.ts` start screen, `play.ts` game flow + input, `render.ts` play screen,
+  `anim.ts` count-ups/split-flap, `presentation.ts` theme/vocabulary/sounds, `mobile.ts` keyboard + audio unlock.
+  Add `?debug` to the URL to expose `window.__pg()` for tests.
+- `src/audio/sound.ts`, `sounds.html` + `src/sound-board.ts`: synthesized sound kit and sound board.
+- `src/themes/`: per-sport themes (TS + CSS).
 - `tools/`: data fetch/build scripts and the validator.
