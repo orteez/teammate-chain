@@ -81,6 +81,12 @@ a floating spiraling football on the start screen and a toss on each "hut" count
 answers are kicked from SNAP through the uprights (Touchdown/Hail Mary: spirals, Hail Mary highest; First Down: flat and
 quick; Field Goal: end-over-end) and the posts light up. Wrong guesses doink off the left upright (it flashes red and wobbles).
 
+**Baseball (built):** a ballpark diamond in perspective (checkerboard-mowed outfield, dirt infield, bases, mound, foul
+lines) with a padded outfield wall; a spinning ball on the start screen and a toss on each countdown beat; baseballs for
+lives. Correct answers come off SWING toward a wall over the jumbotron: Home Run clears it and the home-run line lights
+up, Walk-off clears it higher and sets off fireworks, Double caroms off the wall, Single drops in front and rolls. Wrong
+guesses are a pitch popping into a catcher's mitt (STRIKE).
+
 **Ideas for the remaining sports (same interface):**
 | Theme | Background | Idle decor | Score cut-scene | Miss | Tier names |
 |---|---|---|---|---|---|

@@ -232,6 +232,7 @@ const scenarios: Record<string, (browser: Browser) => Promise<TestPage>> = {
     const page = await openPage(browser);
     await selectSport(page, 'MLB');
     assert.match(await g(page, () => document.getElementById('btn-start').textContent), /PLAY BALL/);
+    assert.equal(await g(page, () => [...document.body.classList].find((c) => c.startsWith('theme-'))), 'theme-baseball');
     await start(page);
     let n = 0;
     while ((await playable(page)) && n++ < 40) {
@@ -252,8 +253,11 @@ const scenarios: Record<string, (browser: Browser) => Promise<TestPage>> = {
     assert.equal(await g(page, () => document.querySelectorAll('.fb-field, .fb-toss').length), 0);
     assert.equal(await g(page, () => document.querySelectorAll('.bb-floor').length), 1);
     await selectSport(page, 'MLB');
-    assert.equal(await g(page, () => [...document.body.classList].find((c) => c.startsWith('theme-'))), 'theme-arena');
-    assert.equal(await g(page, () => document.querySelectorAll('.bb-floor, .fb-field').length), 0);
+    assert.equal(await g(page, () => [...document.body.classList].find((c) => c.startsWith('theme-'))), 'theme-baseball');
+    assert.equal(await g(page, () => document.querySelectorAll('.bb-floor, .fb-field, .fb-toss').length), 0);
+    assert.equal(await g(page, () => document.querySelectorAll('.bs-park').length), 1);
+    await selectSport(page, 'NBA');
+    assert.equal(await g(page, () => document.querySelectorAll('.bs-park, .bs-toss, .bs-scene').length), 0);
     return page;
   },
 

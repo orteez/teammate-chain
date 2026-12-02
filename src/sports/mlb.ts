@@ -126,7 +126,7 @@ export default defineSport({
   id: 'mlb',
   name: 'MLB',
   emoji: '⚾',
-  theme: 'baseball', // falls back to the plain arena until src/themes/baseball.ts exists
+  theme: 'baseball',
   minTeammates: 6, // small starter dataset
   teams,
   rawPlayers,
