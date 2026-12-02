@@ -11,3 +11,6 @@ playwright-report/
 *.swp
 .vscode/
 .idea/
+
+# Build output
+dist/

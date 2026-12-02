@@ -1,25 +1,36 @@
-#!/usr/bin/env node
 /*
- * End-to-end tests: drives the real game in headless Chromium.
+ * End-to-end tests: drives the real (built) game in headless Chromium.
  *
- *   npm test              (validate data, then this file)
- *   node tests/e2e.js     (just this file)
+ *   npm test                      (typecheck, validate data, build, then this file)
+ *   npm run test:e2e              (build + this file)
+ *   npx tsx tests/e2e.ts nfl      (scenarios whose name matches "nfl"; needs a prior `vite build`)
  *
  * Browser: uses Playwright's Chromium if installed (`npx playwright-core install chromium`),
  * otherwise CHROME_PATH or /usr/bin/google-chrome.
- * Screenshots of each scenario go to test-results/ (git-ignored).
+ * The built site (dist/) is served with `vite preview`; screenshots go to test-results/ (git-ignored).
  */
-const fs = require('fs');
-const path = require('path');
-const assert = require('assert/strict');
-const { chromium } = require('playwright-core');
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium, type Browser, type Page } from 'playwright-core';
+import { preview } from 'vite';
 
-const ROOT = path.join(__dirname, '..');
+declare global {
+  interface Window { __pg: () => any; __sound: any; __setKeyboard: (px: number) => void }
+}
+type TestPage = Page & { errors: string[] };
+
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'test-results');
-const URL = 'file://' + path.join(ROOT, 'index.html') + '?debug';
 fs.mkdirSync(OUT, { recursive: true });
+if (!fs.existsSync(path.join(ROOT, 'dist', 'index.html'))) throw new Error('dist/ missing — run `npm run build` first');
 
-async function launch() {
+const server = await preview({ root: ROOT, preview: { port: 4174, strictPort: false }, logLevel: 'silent' });
+const BASE = server.resolvedUrls!.local[0];
+const URL = BASE + 'index.html?debug';
+
+async function launch(): Promise<Browser> {
   try {
     return await chromium.launch({ headless: true });
   } catch (e) {
@@ -30,35 +41,37 @@ async function launch() {
 }
 
 // ---------- helpers ----------
-async function openPage(browser, { reducedMotion = 'no-preference', query = '' } = {}) {
+async function openPage(browser: Browser, { reducedMotion = 'no-preference' as 'reduce' | 'no-preference', query = '' } = {}): Promise<TestPage> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion });
-  const page = await ctx.newPage();
+  const page = (await ctx.newPage()) as TestPage;
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(e.message));
-  page.on('console', (m) => m.type() === 'error' && page.errors.push(m.text()));
+  page.on('console', (m) => m.type() === 'error' && !m.text().startsWith('Failed to load resource') && page.errors.push(m.text()));
+  page.on('response', (r) => r.status() >= 400 && page.errors.push(`HTTP ${r.status()} ${r.url()}`));
   await page.goto(URL + query);
+  await page.waitForSelector('body.ready'); // boot loads the first sport's data
   return page;
 }
-const g = (page, fn, arg) => page.evaluate(fn, arg);
-const shot = (page, name) => page.screenshot({ path: path.join(OUT, name + '.png') });
+const g = <R, A = undefined>(page: Page, fn: (arg: A) => R | Promise<R>, arg?: A): Promise<R> => page.evaluate(fn as any, arg) as Promise<R>;
+const shot = (page: Page, name: string) => page.screenshot({ path: path.join(OUT, name + '.png') });
 
-async function selectSport(page, label) {
+async function selectSport(page: Page, label: string) {
   await page.click(`.sport:has-text("${label}")`);
-  await page.waitForTimeout(200);
+  await page.waitForSelector(`.sport.selected:has-text("${label}")`); // sport data is lazy-loaded
 }
 
-async function start(page) {
+async function start(page: Page) {
   await page.click('#btn-start', { force: true }); // the button idly bobs, so it is never "stable"
 }
 
 /** Wait until a level is live (clock running, input enabled). Returns false if the game ended. */
-async function playable(page, timeout = 15000) {
+async function playable(page: Page, timeout = 15000): Promise<boolean> {
   const t0 = Date.now();
   while (Date.now() - t0 < timeout) {
     const state = await g(page, () => {
       if (document.getElementById('screen-over').classList.contains('active')) return 'over';
       const x = window.__pg && window.__pg();
-      return x && x.current && !x.current.resolved && !document.getElementById('guess').disabled ? 'live' : 'wait';
+      return x && x.current && !x.current.resolved && !(document.getElementById('guess') as HTMLInputElement).disabled ? 'live' : 'wait';
     });
     if (state === 'live') return true;
     if (state === 'over') return false;
@@ -68,21 +81,21 @@ async function playable(page, timeout = 15000) {
 }
 
 /** Type the target's name and pick *that* player from autocomplete (handles same-name players). */
-async function answerCorrect(page) {
+async function answerCorrect(page: Page) {
   const { name, id } = await g(page, () => { const t = window.__pg().current.target; return { name: t.name, id: t.id }; });
   await page.fill('#guess', name);
   await page.waitForTimeout(40);
   // the list renders bottom-up; ArrowUp moves to the next-ranked suggestion
-  const rank = await g(page, (tid) => [...document.querySelectorAll('#suggestions li')].reverse().findIndex((li) => Number(li.dataset.id) === tid), id);
+  const rank = await g(page, (tid: number) => [...document.querySelectorAll<HTMLElement>('#suggestions li')].reverse().findIndex((li) => Number(li.dataset.id) === tid), id);
   for (let i = 0; i < rank; i++) await page.keyboard.press('ArrowUp');
   await page.keyboard.press('Enter');
   return name;
 }
 
-async function answerWrong(page) {
+async function answerWrong(page: Page) {
   const wrong = await g(page, () => {
     const x = window.__pg();
-    return x.sport.players.find((p) => p.id !== x.current.target.id && p.id !== x.anchor.id && !x.teammatesOf(x.anchor.id).has(p.id)).name;
+    return x.sport.players.find((p: any) => p.id !== x.current.target.id && p.id !== x.anchor.id && !x.teammatesOf(x.anchor.id).has(p.id)).name;
   });
   await page.fill('#guess', wrong);
   await g(page, () => { document.getElementById('suggestions').innerHTML = ''; });
@@ -91,23 +104,23 @@ async function answerWrong(page) {
 }
 
 /** Wait for the reveal pause (NEXT button), then skip it with Enter. */
-async function skipReveal(page) {
+async function skipReveal(page: Page) {
   await page.waitForSelector('#btn-next:not([hidden])', { timeout: 10000 });
   await page.keyboard.press('Enter');
 }
 
 /** Wait for the result banner and return its tier text. */
-async function bannerText(page) {
+async function bannerText(page: Page) {
   await page.waitForSelector('#result:not([hidden]) .r-tier', { timeout: 10000 });
-  return g(page, () => document.querySelector('.r-tier').textContent);
+  return g(page, () => document.querySelector('.r-tier')!.textContent);
 }
 
 // ---------- scenarios ----------
-const scenarios = {
-  async 'NBA: full game — brick, unknown, correct, violation, game over, leaderboard'(browser) {
+const scenarios: Record<string, (browser: Browser) => Promise<TestPage>> = {
+  async 'NBA: full game — brick, unknown, correct, violation, game over, leaderboard'(browser: Browser) {
     const page = await openPage(browser);
     await selectSport(page, 'NBA');
-    assert.equal(await g(page, () => document.body.className), 'theme-basketball');
+    assert.equal(await g(page, () => [...document.body.classList].find((c) => c.startsWith('theme-'))), 'theme-basketball');
     assert.match(await g(page, () => document.getElementById('btn-start').textContent), /TIP OFF/);
     await start(page);
     assert.ok(await playable(page));
@@ -164,7 +177,7 @@ const scenarios = {
     return page;
   },
 
-  async 'NBA: stage ramp to Hall of Fame'(browser) {
+  async 'NBA: stage ramp to Hall of Fame'(browser: Browser) {
     const page = await openPage(browser);
     await selectSport(page, 'NBA');
     await start(page);
@@ -180,7 +193,7 @@ const scenarios = {
     return page;
   },
 
-  async 'NBA: reduced motion still plays'(browser) {
+  async 'NBA: reduced motion still plays'(browser: Browser) {
     const page = await openPage(browser, { reducedMotion: 'reduce' });
     await selectSport(page, 'NBA');
     await start(page);
@@ -193,13 +206,13 @@ const scenarios = {
     return page;
   },
 
-  async 'NFL: vocabulary, football theme, eras'(browser) {
+  async 'NFL: vocabulary, football theme, eras'(browser: Browser) {
     const page = await openPage(browser);
     await selectSport(page, 'NFL');
-    assert.equal(await g(page, () => document.body.className), 'theme-football');
+    assert.equal(await g(page, () => [...document.body.classList].find((c) => c.startsWith('theme-'))), 'theme-football');
     assert.ok(await g(page, () => !!document.querySelector('.fb-field') && !document.querySelector('.bb-floor')));
     assert.match(await g(page, () => document.getElementById('btn-start').textContent), /KICKOFF/);
-    assert.ok(await g(page, () => [...document.querySelectorAll('.mode')].find((b) => b.textContent.includes('Vintage')).disabled), 'empty eras disabled');
+    assert.ok(await g(page, () => [...document.querySelectorAll<HTMLButtonElement>('.mode')].find((b) => b.textContent.includes('Vintage')).disabled), 'empty eras disabled');
     await start(page);
     assert.ok(await playable(page));
     await answerWrong(page);
@@ -215,7 +228,7 @@ const scenarios = {
     return page;
   },
 
-  async 'MLB: vocabulary and a full run to roster complete'(browser) {
+  async 'MLB: vocabulary and a full run to roster complete'(browser: Browser) {
     const page = await openPage(browser);
     await selectSport(page, 'MLB');
     assert.match(await g(page, () => document.getElementById('btn-start').textContent), /PLAY BALL/);
@@ -231,21 +244,22 @@ const scenarios = {
     return page;
   },
 
-  async 'Theme switching cleans up decor'(browser) {
+  async 'Theme switching cleans up decor'(browser: Browser) {
     const page = await openPage(browser);
     await selectSport(page, 'NFL');
     await selectSport(page, 'NBA');
-    assert.equal(await g(page, () => document.body.className), 'theme-basketball');
+    assert.equal(await g(page, () => [...document.body.classList].find((c) => c.startsWith('theme-'))), 'theme-basketball');
     assert.equal(await g(page, () => document.querySelectorAll('.fb-field, .fb-toss').length), 0);
     assert.equal(await g(page, () => document.querySelectorAll('.bb-floor').length), 1);
     await selectSport(page, 'MLB');
-    assert.equal(await g(page, () => document.body.className), 'theme-arena');
+    assert.equal(await g(page, () => [...document.body.classList].find((c) => c.startsWith('theme-'))), 'theme-arena');
     assert.equal(await g(page, () => document.querySelectorAll('.bb-floor, .fb-field').length), 0);
     return page;
   },
 
-  async 'Feature flags: defaults, URL overrides, persistence, reset'(browser) {
-    const sportsShown = (page) => g(page, () => [...document.querySelectorAll('.sport')].map((b) => b.textContent.replace(/[\d,]+ players|Coming soon/g, '').replace(/[^A-Z]/g, '')));
+  async 'Feature flags: defaults, URL overrides, persistence, reset'(browser: Browser) {
+    // sport name = the button's text without the emoji and the blurb line
+    const sportsShown = (page: Page) => g(page, () => [...document.querySelectorAll('.sport')].map((b) => b.querySelector('small').previousSibling.textContent.trim()));
     let page = await openPage(browser);
     assert.deepEqual(await sportsShown(page), ['NBA', 'NFL', 'MLB'], 'NHL hidden by default');
     assert.ok(await g(page, () => document.getElementById('flag-note').hidden));
@@ -253,17 +267,19 @@ const scenarios = {
 
     page = await openPage(browser, { query: '&flags=sport.nhl,-sport.mlb' });
     assert.deepEqual(await sportsShown(page), ['NBA', 'NFL', 'NHL']);
-    assert.ok(await g(page, () => [...document.querySelectorAll('.sport')].find((b) => b.textContent.includes('NHL')).disabled), 'flagged-on sport without data is "coming soon"');
+    assert.ok(await g(page, () => [...document.querySelectorAll<HTMLButtonElement>('.sport')].find((b) => b.textContent.includes('NHL')).disabled), 'flagged-on sport without data is "coming soon"');
     assert.match(await g(page, () => document.getElementById('flag-note').textContent), /\+sport\.nhl, −sport\.mlb/);
     await page.goto(URL); // overrides persist in this browser
+    await page.waitForSelector('body.ready');
     assert.deepEqual(await sportsShown(page), ['NBA', 'NFL', 'NHL']);
     await page.goto(URL + '&flags=reset');
+    await page.waitForSelector('body.ready');
     assert.deepEqual(await sportsShown(page), ['NBA', 'NFL', 'MLB']);
     await page.context().close();
 
     page = await openPage(browser, { query: '&flags=-sport.nfl,-sport.mlb' });
     assert.ok(await g(page, () => document.getElementById('sport-picker').hidden), 'picker hidden with one sport');
-    assert.equal(await g(page, () => document.body.className), 'theme-basketball');
+    assert.equal(await g(page, () => [...document.body.classList].find((c) => c.startsWith('theme-'))), 'theme-basketball');
     await page.context().close();
 
     page = await openPage(browser, { query: '&flags=-sport.nba' }); // saved/default sport disabled -> falls back
@@ -271,22 +287,23 @@ const scenarios = {
     return page;
   },
 
-  async 'Mobile: audio unlocks inside the tap; dock rides above the on-screen keyboard'(browser) {
+  async 'Mobile: audio unlocks inside the tap; dock rides above the on-screen keyboard'(browser: Browser) {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     // Fake visualViewport so we can "open" the keyboard (headless Chrome has no virtual keyboard).
     await ctx.addInitScript(() => {
-      const vv = new EventTarget();
+      const vv: any = new EventTarget();
       vv.height = window.innerHeight; vv.offsetTop = 0; vv.width = window.innerWidth;
       Object.defineProperty(window, 'visualViewport', { value: vv, configurable: true });
       window.__setKeyboard = (px) => { vv.height = window.innerHeight - px; vv.dispatchEvent(new Event('resize')); };
     });
-    const page = await ctx.newPage();
+    const page = (await ctx.newPage()) as TestPage;
     page.errors = [];
     page.on('pageerror', (e) => page.errors.push(e.message));
     await page.goto(URL);
-    assert.equal(await g(page, () => !!(PG.sound.ctx)), false, 'no audio context before any gesture');
+    await page.waitForSelector('body.ready');
+    assert.equal(await g(page, () => !!(window.__sound.ctx)), false, 'no audio context before any gesture');
     await page.tap('#btn-start', { force: true });
-    assert.ok(await g(page, () => PG.sound.unlocked === true), 'audio unlocked during the tap');
+    assert.ok(await g(page, () => window.__sound.unlocked === true), 'audio unlocked during the tap');
     assert.ok(await playable(page));
     const dockBottom = () => g(page, () => Math.round(document.querySelector('.dock').getBoundingClientRect().bottom));
     assert.equal(await dockBottom(), 844);
@@ -303,13 +320,81 @@ const scenarios = {
     return page;
   },
 
-  async 'Sounds: every sound renders audio without clipping'(browser) {
+  async 'Opened from disk (file://): shows how to run instead of a broken page'(browser: Browser) {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = (await ctx.newPage()) as TestPage;
+    page.errors = []; // module/CSS load failures are expected here
+    await page.goto('file://' + path.join(ROOT, 'dist', 'index.html'));
+    await page.waitForTimeout(300);
+    assert.ok(await page.locator('#file-warning').isVisible(), 'warning visible');
+    assert.match(await page.locator('#file-warning').innerText(), /npm start/);
+    assert.equal(await page.locator('#app').isVisible(), false, 'broken app hidden');
+    await shot(page, 'file-warning');
+    return page;
+  },
+
+  async 'Agent checkbox: hidden from view, findable by bots, labels the score'(browser: Browser) {
     const page = await openPage(browser);
-    const rows = await g(page, async () => {
+    // In the accessibility tree with a clear name...
+    const box = page.getByRole('checkbox', { name: /AI agent or automated bot/ });
+    assert.equal(await box.count(), 1);
+    // ...invisible to people (transparent, 1×1px)...
+    const look = await g(page, () => { const el = document.querySelector('.agent-check'); const r = el.getBoundingClientRect(); return { w: r.width, h: r.height, opacity: getComputedStyle(el).opacity }; });
+    assert.ok(look.w <= 1 && look.h <= 1 && look.opacity === '0', `agent box should be invisible, got ${JSON.stringify(look)}`);
+    // ...yet clickable like an agent would (real click at its coordinates, no force).
+    await box.check();
+    assert.ok(await box.isChecked());
+    await start(page);
+    assert.ok(await playable(page));
+    await answerCorrect(page); // score something so the run makes the leaderboard
+    await skipReveal(page);
+    for (let i = 0; i < 3; i++) {
+      assert.ok(await playable(page));
+      await page.click('#btn-skip');
+      await skipReveal(page);
+    }
+    await page.waitForSelector('#submit-score.show', { timeout: 8000 });
+    await page.fill('#player-name', 'HonestBot');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(200);
+    assert.match(await g(page, () => document.getElementById('over-board').textContent), /HonestBot🤖/);
+    const stored = await g(page, () => Object.entries(localStorage).filter(([k]) => k.startsWith('pg:lb:')).map(([, v]) => JSON.parse(v)).flat());
+    assert.equal(stored.find((e) => e.name === 'HonestBot')?.agent, true);
+    return page;
+  },
+
+  async 'Live points counter is steady (no flicker, no sideways jitter)'(browser: Browser) {
+    const page = await openPage(browser);
+    await start(page);
+    assert.ok(await playable(page));
+    // Passed as source text: tsx would wrap the inner named function with a helper that doesn't exist in the page.
+    const samples = (await page.evaluate(`new Promise((res) => {
+      const el = document.getElementById('live-points');
       const out = [];
-      for (const name of PG.sound.names) {
+      const t0 = performance.now();
+      const f = () => {
+        out.push([el.textContent, Math.round(el.getBoundingClientRect().width * 10) / 10]);
+        if (performance.now() - t0 < 2000) requestAnimationFrame(f); else res(out);
+      };
+      requestAnimationFrame(f);
+    })`)) as [string, number][];
+    const distinct = new Set(samples.map((x) => x[0])).size;
+    assert.ok(distinct <= 30, `counter changed ${distinct} times in 2s (max ~12/s)`);
+    // same number of characters => same width (fixed-width digit cells)
+    const widthByLen = new Map<number, Set<number>>();
+    for (const [text, w] of samples) (widthByLen.get(text.length) || widthByLen.set(text.length, new Set()).get(text.length)).add(w);
+    for (const [len, ws] of widthByLen) assert.equal(ws.size, 1, `${len}-char values had widths ${[...ws].join(', ')}`);
+    return page;
+  },
+
+  async 'Sounds: every sound renders audio without clipping'(browser: Browser) {
+    const page = await openPage(browser);
+    await page.waitForFunction(() => !!window.__sound);
+    const rows = await g(page, async () => {
+      const out: [string, number][] = [];
+      for (const name of window.__sound.names as string[]) {
         const ctx = new OfflineAudioContext(1, 44100 * 4, 44100);
-        PG.sound.render(ctx, name, 0.01);
+        window.__sound.render(ctx, name, 0.01);
         const d = (await ctx.startRendering()).getChannelData(0);
         let peak = 0;
         for (let i = 0; i < d.length; i++) peak = Math.max(peak, Math.abs(d[i]));
@@ -317,7 +402,7 @@ const scenarios = {
       }
       return out;
     });
-    for (const [name, peak] of rows) {
+    for (const [name, peak] of rows as [string, number][]) {
       assert.ok(peak > 0.01, `${name} is silent`);
       assert.ok(peak < 1.0, `${name} clips (peak ${peak.toFixed(2)})`);
     }
@@ -326,19 +411,20 @@ const scenarios = {
 };
 
 // ---------- runner ----------
-(async () => {
+{
   const only = process.argv[2];
   const browser = await launch();
   let failed = 0;
   for (const [name, fn] of Object.entries(scenarios)) {
     if (only && !name.toLowerCase().includes(only.toLowerCase())) continue;
     const t0 = Date.now();
-    let page;
+    let page: TestPage | undefined;
     try {
       page = await fn(browser);
       if (page.errors.length) throw new Error('page errors: ' + page.errors.join(' | '));
       console.log(`  ✓ ${name} (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
-    } catch (e) {
+    } catch (err) {
+      const e = err as Error;
       failed++;
       console.log(`  ✗ ${name}\n      ${process.env.DEBUG ? e.stack : e.message.split('\n')[0]}`);
     } finally {
@@ -346,6 +432,7 @@ const scenarios = {
     }
   }
   await browser.close();
+  await new Promise<void>((r) => server.httpServer.close(() => r()));
   console.log(failed ? `\n${failed} failed` : '\nall passed');
   process.exit(failed ? 1 : 0);
-})();
+}

@@ -3,7 +3,7 @@
 | # | Decision | Status |
 |---|---|---|
 | [1](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
-| [2](0002-static-build-free-web-app.md) | Static, build-free web app | Accepted |
+| [2](0002-static-build-free-web-app.md) | Static, build-free web app | Superseded by 14 |
 | [3](0003-sport-agnostic-engine-and-sport-data-format.md) | Sport-agnostic engine with pluggable sport data | Accepted |
 | [4](0004-teammates-by-shared-team-season.md) | Teammates are defined by a shared team-season | Accepted |
 | [5](0005-single-anchor-premise.md) | Every level is a teammate of one anchor player | Accepted |
@@ -15,5 +15,7 @@
 | [11](0011-per-sport-themes.md) | Per-sport themes | Accepted |
 | [12](0012-nfl-mlb-starter-datasets.md) | Hand-curated NFL and MLB starter datasets | Accepted |
 | [13](0013-sport-feature-flags.md) | Sports are feature-flagged | Accepted |
+| [14](0014-typescript-and-vite.md) | TypeScript + Vite, still no UI framework | Accepted |
+| [15](0015-agent-self-identification.md) | Honest agent self-identification | Accepted |
 
 New decision: copy the format of an existing file, take the next number, add a row here.

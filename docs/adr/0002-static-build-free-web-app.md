@@ -1,6 +1,6 @@
 # 2. Static, build-free web app
 
-- Status: Accepted
+- Status: Superseded by [ADR 14](0014-typescript-and-vite.md)
 - Date: 2026-12-01
 
 ## Context

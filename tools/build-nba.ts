@@ -1,9 +1,8 @@
-#!/usr/bin/env node
 /*
- * Builds js/sports/nba.js from the Basketball-Reference CSVs in data/raw/
+ * Builds src/sports/nba.ts from the Basketball-Reference CSVs in data/raw/
  * (download them with tools/fetch-nba.sh).
  *
- *   node tools/build-nba.js
+ *   npx tsx tools/build-nba.ts      (or: npm run data:nba)
  *
  * - Every NBA + BAA player-season since 1946-47 (ABA excluded).
  * - Teammates = same team in at least one season.
@@ -11,18 +10,22 @@
  *   players *within their own era*, giving each player a tier 1-4:
  *     1 = icon, 2 = star, 3 = solid rotation player, 4 = deep cut
  */
-const fs = require('fs');
-const path = require('path');
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = path.join(__dirname, '..');
+type Row = Record<string, string>;
+type Colors = [string, string];
+
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const RAW = path.join(ROOT, 'data', 'raw');
-const OUT = path.join(ROOT, 'js', 'sports', 'nba.js');
+const OUT = path.join(ROOT, 'src', 'sports', 'nba.ts');
 const LEAGUES = new Set(['NBA', 'BAA']);
 
 // ---------- CSV ----------
-function parseCSV(text) {
-  const rows = [];
-  let row = [], field = '', q = false;
+function parseCSV(text: string): Row[] {
+  const rows: string[][] = [];
+  let row: string[] = [], field = '', q = false;
   for (let i = 0; i < text.length; i++) {
     const ch = text[i];
     if (q) {
@@ -42,10 +45,10 @@ function parseCSV(text) {
   const [header, ...body] = rows;
   return body.map((r) => Object.fromEntries(header.map((h, i) => [h, r[i]])));
 }
-const load = (f) => parseCSV(fs.readFileSync(path.join(RAW, f), 'utf8'));
+const load = (f: string) => parseCSV(fs.readFileSync(path.join(RAW, f), 'utf8'));
 
 // ---------- team colors (Basketball-Reference codes) ----------
-const COLORS = {
+const COLORS: Record<string, Colors> = {
   ATL: ['#E03A3E', '#fff'], STL: ['#C8102E', '#fff'], MLH: ['#00205B', '#fff'], TRI: ['#1D428A', '#fff'],
   BOS: ['#007A33', '#fff'],
   BRK: ['#111', '#fff'], NJN: ['#002A60', '#fff'], NYN: ['#002A60', '#E31837'],
@@ -77,10 +80,10 @@ const COLORS = {
   UTA: ['#002B5C', '#F9A01B'], NOJ: ['#4B2A7B', '#FFD100'],
   WAS: ['#002B5C', '#E31837'], WSB: ['#002B5C', '#E31837'], CAP: ['#002B5C', '#E31837'], BAL: ['#E31837', '#fff'], CHZ: ['#E31837', '#fff'], CHP: ['#E31837', '#fff'],
 };
-const DEFUNCT = ['#4a4a4a', '#e8e8e8']; // AND, BLB, CHS, CLR, DTF, PIT, PRO, SHE, STB, TRH, WAT, WSC
+const DEFUNCT: Colors = ['#4a4a4a', '#e8e8e8']; // AND, BLB, CHS, CLR, DTF, PIT, PRO, SHE, STB, TRH, WAT, WSC
 
 // A few nicknames people actually type. Keyed by Basketball-Reference player_id.
-const ALIASES = {
+const ALIASES: Record<string, string[]> = {
   jamesle01: ['King James'], onealsh01: ['Shaq'], duranke01: ['KD'], paulch01: ['CP3'],
   gilgesh01: ['SGA'], townska01: ['KAT'], wembavi01: ['Wemby'], anthoca01: ['Melo'],
   iversal01: ['AI'], garneke01: ['KG'], jordami01: ['MJ'], johnsma02: ['Magic Johnson'],
@@ -99,10 +102,10 @@ const eos = load('End of Season Teams.csv').filter((r) => r.type === 'All-NBA' |
 const awards = load('Player Award Shares.csv').filter((r) => r.award === 'nba mvp');
 const abbrev = load('Team Abbrev.csv').filter((r) => LEAGUES.has(r.lg));
 
-const isMulti = (team) => /^\dTM$/.test(team) || team === 'TOT';
+const isMulti = (team: string) => /^\dTM$/.test(team) || team === 'TOT';
 
 // ---------- teams ----------
-const teams = {};
+const teams: Record<string, { name: string; from: number; to: number; colors?: Colors }> = {};
 for (const r of abbrev) {
   const s = Number(r.season);
   const t = (teams[r.abbreviation] = teams[r.abbreviation] || { name: r.team, from: s, to: s });
@@ -112,13 +115,19 @@ for (const r of abbrev) {
 for (const code in teams) teams[code].colors = COLORS[code] || DEFUNCT;
 
 // ---------- players ----------
-const players = new Map(); // id -> {...}
+interface P {
+  id: string; name: string; seasons: { team: string; season: number; order: number }[];
+  games: number; ws: number; allStar: number; allNba: number; mvp: number;
+  hof?: boolean; pos?: string; stints: { team: string; from: number; to: number }[];
+  mid: number; fame: number; tier: number;
+}
+const players = new Map<string, P>();
 for (const r of totals) {
   if (isMulti(r.team)) continue;
   if (!teams[r.team]) throw new Error(`Unknown team ${r.team} (${r.player} ${r.season})`);
   let p = players.get(r.player_id);
   if (!p) {
-    p = { id: r.player_id, name: r.player.replace(/\*$/, ''), seasons: [], games: 0, ws: 0, allStar: 0, allNba: 0, mvp: 0 };
+    p = { id: r.player_id, name: r.player.replace(/\*$/, ''), seasons: [], games: 0, ws: 0, allStar: 0, allNba: 0, mvp: 0, stints: [], mid: 0, fame: 0, tier: 4 };
     players.set(r.player_id, p);
   }
   p.seasons.push({ team: r.team, season: Number(r.season), order: p.seasons.length });
@@ -134,7 +143,7 @@ for (const r of eos) { const p = players.get(r.player_id); if (p) p.allNba++; }
 for (const r of awards) { const p = players.get(r.player_id); if (p) p.mvp += Number(r.share) || 0; }
 
 for (const p of players.values()) {
-  const info = career.get(p.id) || {};
+  const info: Row = career.get(p.id) || {};
   p.hof = info.hof === 'TRUE';
   p.pos = info.pos && info.pos !== 'NA' ? info.pos : '';
   // The CSV lists seasons newest-first, but teams *within* a season in the order played.
@@ -152,8 +161,8 @@ for (const p of players.values()) {
 }
 
 // Tier within era, so 1950s stars are "famous" relative to their peers.
-const eraOf = (mid) => (mid < 1960 ? 1950 : Math.floor(mid / 10) * 10);
-const byEra = {};
+const eraOf = (mid: number) => (mid < 1960 ? 1950 : Math.floor(mid / 10) * 10);
+const byEra: Record<number, P[]> = {};
 for (const p of players.values()) (byEra[eraOf(p.mid)] = byEra[eraOf(p.mid)] || []).push(p);
 for (const list of Object.values(byEra)) {
   list.sort((a, b) => b.fame - a.fame);
@@ -169,7 +178,7 @@ for (const list of Object.values(byEra)) {
 }
 
 // ---------- write ----------
-const clean = (s) => s.replace(/[|,;:"\\]/g, '');
+const clean = (s: string) => s.replace(/[|,;:"\\]/g, '');
 const lines = [...players.values()]
   .sort((a, b) => a.stints[0].from - b.stints[0].from || a.name.localeCompare(b.name))
   .map((p) => {
@@ -180,35 +189,34 @@ const lines = [...players.values()]
 
 const lastSeason = Math.max(...[...players.values()].map((p) => p.stints[p.stints.length - 1].to));
 const out = `/*
- * GENERATED by tools/build-nba.js — do not edit by hand.
+ * GENERATED by tools/build-nba.ts — do not edit by hand.
  * Source: Basketball-Reference data via github.com/sumitrodatta/bball-reference-datasets
  * Every NBA/BAA player 1946-47 through ${lastSeason - 1}-${String(lastSeason).slice(-2)} (${lines.length} players).
  * Season keys = the year the season ends (2016 = 2015-16).
  */
-(function (root) {
-  const teams = ${JSON.stringify(teams)};
+import type { Team } from '../types';
+import { defineSport } from './registry';
 
-  const rawPlayers = [
+const teams: Record<string, Team> = ${JSON.stringify(teams)};
+
+const rawPlayers = [
 ${lines.join(',\n')}
-  ];
+];
 
-  root.PG.registerSport({
-    id: 'nba',
-    name: 'NBA',
-    emoji: '🏀',
-    theme: 'basketball',
-    labels: { start: '▶ TIP OFF', shoot: 'SHOOT', wrong: 'BRICK' },
-    teams,
-    rawPlayers,
-    positions: {
-      G: 'Guard', F: 'Forward', C: 'Center', 'G-F': 'Guard / Forward', 'F-G': 'Forward / Guard',
-      'F-C': 'Forward / Center', 'C-F': 'Center / Forward',
-    },
-    seasonSpan: (from, to) => \`\${from - 1}–\${to}\`,
-    teamName: (code) => (teams[code] ? teams[code].name : code),
-    teamColors: (code) => (teams[code] ? teams[code].colors : ['#333', '#fff']),
-  });
-})(typeof window !== 'undefined' ? window : globalThis);
+export default defineSport({
+  id: 'nba',
+  name: 'NBA',
+  emoji: '🏀',
+  theme: 'basketball',
+  labels: { start: '▶ TIP OFF', shoot: 'SHOOT', wrong: 'BRICK' },
+  teams,
+  rawPlayers,
+  positions: {
+    G: 'Guard', F: 'Forward', C: 'Center', 'G-F': 'Guard / Forward', 'F-G': 'Forward / Guard',
+    'F-C': 'Forward / Center', 'C-F': 'Center / Forward',
+  },
+  seasonSpan: (from, to) => \`\${from - 1}–\${to}\`,
+});
 `;
 fs.writeFileSync(OUT, out);
 

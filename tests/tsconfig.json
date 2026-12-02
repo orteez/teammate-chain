@@ -1,0 +1,6 @@
+{
+  // Tests are mostly DOM code evaluated inside the page: keep types, skip strict null checks.
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "strict": false, "noImplicitAny": false },
+  "include": ["."]
+}
