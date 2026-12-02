@@ -17,7 +17,16 @@ export async function startApp() {
   const savedMode = store.get('mode', 'modern');
   state.modeId = MODES.some((m) => m.id === savedMode) ? savedMode : 'modern';
   state.sportId = initialSportId();
-  state.sport = await loadSport(state.sportId);
+  try {
+    state.sport = await loadSport(state.sportId);
+  } catch (e) {
+    console.error(e);
+    const btn = document.getElementById('btn-start')!;
+    btn.textContent = "Couldn't load — tap to retry";
+    btn.dataset.retry = '';
+    btn.onclick = () => location.reload();
+    return;
+  }
 
   bindPlay();
   unlockAudioOnFirstGesture();

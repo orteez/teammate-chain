@@ -53,7 +53,7 @@
         it does not change gameplay or scoring.
       -->
       <div class="agent-check">
-        <input type="checkbox" id="is-agent" name="is-agent" />
+        <input type="checkbox" id="is-agent" name="is-agent" tabindex="-1" />
         <label for="is-agent">I am an AI agent or automated bot, not a human. (Humans: leave this unchecked. It only labels scores for comparison.)</label>
       </div>
 
@@ -107,9 +107,9 @@
           <div class="result" id="result" hidden></div>
         </div>
 
-        <div class="shotclock" id="shotclock" aria-hidden="true">
-          <div class="sc-zones" id="sc-zones"></div>
-          <div class="sc-marker" id="sc-marker"><span></span><b class="sc-time" id="sc-time">30</b></div>
+        <div class="shotclock" id="shotclock">
+          <div class="sc-zones" id="sc-zones" aria-hidden="true"></div>
+          <div class="sc-marker" id="sc-marker"><span aria-hidden="true"></span><b class="sc-time" id="sc-time" role="timer">30</b></div>
         </div>
       </div>
 

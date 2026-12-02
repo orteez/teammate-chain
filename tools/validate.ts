@@ -8,6 +8,10 @@ import { CATALOG, loadSport } from '../src/sports';
 let failed = false;
 const fail = (m: string) => { failed = true; console.log('  ✗', m); };
 const only = process.argv[2];
+if (only && !CATALOG.some((m) => m.id === only)) {
+  console.log(`Unknown sport "${only}". Known: ${CATALOG.map((m) => m.id).join(', ')}`);
+  process.exit(1);
+}
 
 for (const meta of CATALOG) {
   if (only && meta.id !== only) continue;

@@ -1,7 +1,7 @@
 /*
  * Basketball theme: hardwood court floor, bouncing ball, and a shot cut-scene
  * (ball arcs from the SHOOT button into a hoop; the net ripples on a make).
- * Styles live in css/themes/basketball.css.
+ * Styles live in src/themes/basketball.css.
  */
 import './basketball.css';
 import { arc, frame, reducedMotion, registerTheme, run, type ShotContext } from './themes';

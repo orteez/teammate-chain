@@ -1,7 +1,7 @@
 /*
  * Football theme: turf field with yard lines and an end zone, a spiraling football,
  * and a kick cut-scene — the ball sails from the SNAP button through the uprights
- * (doinks off an upright on a wrong guess). Styles live in css/themes/football.css.
+ * (doinks off an upright on a wrong guess). Styles live in src/themes/football.css.
  */
 import './football.css';
 import { arc, frame, reducedMotion, registerTheme, run, type ShotContext } from './themes';

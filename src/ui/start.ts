@@ -17,10 +17,22 @@ export function initialSportId(): string {
   return (visibleSports().find(playable) || CATALOG[0]).id;
 }
 
+// Only the latest pick applies: until its data arrives, sportId and sport both stay on the
+// old sport, so a game started (or a mode cached) mid-load never mixes two sports.
+let latestPick = 0;
 export async function selectSport(id: string) {
+  const pick = ++latestPick;
+  let data;
+  try {
+    data = await loadSport(id);
+  } catch (e) {
+    console.error(e); // keep the current sport; tapping the button again retries
+    return;
+  }
+  if (pick !== latestPick) return;
   state.sportId = id;
   store.set('sport', id);
-  state.sport = await loadSport(id);
+  state.sport = data;
   renderStart();
 }
 

@@ -13,7 +13,7 @@ export default defineSport({
   name: 'NHL',
   emoji: '🏒',
   comingSoon: true,
-  theme: 'hockey', // falls back to the plain arena until js/themes/hockey.js exists
+  theme: 'hockey', // falls back to the plain arena until src/themes/hockey.ts exists
   teams: {} as Record<string, Team>,
   rawPlayers: [],
 });

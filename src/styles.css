@@ -78,6 +78,8 @@ body {
 .sport small { color: var(--muted); font-weight: 500; font-size: 11px; }
 .sport.selected { border-color: var(--hot); box-shadow: 0 0 0 3px color-mix(in srgb, var(--hot) 25%, transparent); }
 .sport:disabled { opacity: .4; cursor: not-allowed; }
+/* handlers are bound once the first sport's data arrives; until then don't look tappable */
+body:not(.ready) #btn-start:not([data-retry]) { opacity: .5; pointer-events: none; }
 .sport-picker[hidden] { display: none; }
 .flag-note { text-align: center; font-size: 12px; color: var(--led); margin-top: 14px; }
 .flag-note a { color: var(--cyan); }
@@ -234,6 +236,7 @@ body {
 .sc-time { position: absolute; left: 50%; top: 0; transform: translate(-50%, -50%); min-width: 30px; padding: 2px 4px; border-radius: 6px;
   background: #05070d; border: 1.5px solid var(--mc, var(--good)); color: var(--mc, var(--good));
   font: 700 13px var(--font-led); text-align: center; line-height: 1.1; text-shadow: 0 0 6px var(--mc, var(--good)); box-shadow: 0 0 10px rgba(0,0,0,.6); }
+.sc-time:empty { display: none; }
 .shotclock.low .sc-time { animation: time-throb .5s ease-in-out infinite alternate; }
 @keyframes time-throb { to { transform: translate(-50%, -50%) scale(1.15); } }
 .shotclock.violation .sc-time { border-color: var(--bad); color: var(--bad); text-shadow: 0 0 8px var(--bad); }
@@ -259,7 +262,7 @@ body {
   backdrop-filter: blur(14px) saturate(150%); -webkit-backdrop-filter: blur(14px) saturate(150%);
   box-shadow: 0 12px 32px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .08); transition: border-color .15s, box-shadow .15s; }
 .dock-bar:focus-within { border-color: color-mix(in srgb, var(--cyan) 65%, transparent); box-shadow: 0 12px 32px rgba(0, 0, 0, .45), 0 0 0 3px color-mix(in srgb, var(--cyan) 18%, transparent); }
-.dock-bar.wrong { border-color: var(--bad); animation: shake .3s; }
+.dock-bar.wrong { border-color: var(--bad); animation: rim-shake .3s; }
 .input-wrap { flex: 1; min-width: 0; }
 #guess { width: 100%; font: 600 18px var(--font-ui); padding: 11px 10px; border: 0; border-radius: 12px; background: transparent; color: var(--text); outline: none; }
 #guess::placeholder { color: rgba(234, 240, 255, .5); }

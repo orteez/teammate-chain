@@ -27,7 +27,10 @@ export function loadSport(id: string): Promise<Sport> {
   if (!cache.has(id)) {
     const meta = CATALOG.find((m) => m.id === id);
     if (!meta) return Promise.reject(new Error(`Unknown sport: ${id}`));
-    cache.set(id, meta.load());
+    // Forget a failed download so the next attempt retries instead of reusing the rejection.
+    const p = meta.load();
+    cache.set(id, p);
+    p.catch(() => cache.delete(id));
   }
   return cache.get(id)!;
 }
