@@ -451,7 +451,11 @@ export class Game {
       if (prefix || qWords.every((qw) => s.words.some((w) => w.startsWith(qw)))) {
         seen.add(s.player.id);
         const exact = exactText(s.alias || s.player.name) === typed;
-        out.push({ player: s.player, label: s.label, rank: exact ? -1 : (prefix ? 0 : 10) + s.player.tier });
+        // Lower is better. Fame (tier 1–4) leads; typing a whole word ("White") beats a name that only
+        // starts with it ("Whitey"); matching from the first name is just a tiebreak. So "White" surfaces
+        // Jo Jo and Derrick White ahead of 1950s Whiteys, and "Whit" still prefers famous players.
+        const whole = qWords.every((qw) => s.words.includes(qw));
+        out.push({ player: s.player, label: s.label, rank: exact ? -1 : s.player.tier + (whole ? 0 : 3) + (prefix ? 0 : 0.5) });
       }
     }
     out.sort((a, b) => a.rank - b.rank || a.player.name.localeCompare(b.player.name));
