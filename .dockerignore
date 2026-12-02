@@ -1,0 +1,16 @@
+# Raw downloads — re-create with ./tools/fetch-nba.sh
+data/raw/
+
+# Node tooling (tests)
+node_modules/
+test-results/
+playwright-report/
+
+# OS / editor
+.DS_Store
+*.swp
+.vscode/
+.idea/
+
+# Build output
+dist/
