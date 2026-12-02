@@ -62,6 +62,12 @@ for (const meta of CATALOG) {
   }
 
   if (!MODES.some((m) => new Game(sport, { mode: m.id }).modeAvailable())) fail('no era mode is playable');
+  // Autocomplete: a surname typed alone must surface current notable players, not only names starting with it.
+  const SURNAME_CHECKS: Record<string, [string, string][]> = { nba: [['White', 'Derrick White'], ['Davis', 'Anthony Davis']] };
+  for (const [q, name] of SURNAME_CHECKS[meta.id] || []) {
+    const shown = new Game(sport).suggest(q).map((s) => s.player.name);
+    if (!shown.includes(name)) fail(`autocomplete "${q}" does not show ${name} (shows ${shown.join(', ')})`);
+  }
   for (const tier of sport.speedTiers || []) if (!sport.sounds?.['tier:' + tier.id]) console.log(`  note: no sound mapped for tier ${tier.id}`);
   for (const p of sport.players)
     for (const a of p.aliases) if (!(idx.byName.get(normalize(a)) || []).includes(p)) fail(`alias "${a}" does not resolve to ${p.name}`);

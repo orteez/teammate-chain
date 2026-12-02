@@ -241,6 +241,18 @@ const scenarios: Record<string, (browser: Browser) => Promise<TestPage>> = {
     }
     await page.waitForSelector('#screen-over.active');
     assert.equal(await g(page, () => document.getElementById('over-title').textContent), 'ROSTER COMPLETE');
+    // The full name list makes this the longest end screen: the exits must still be on screen and tappable.
+    // Small phone (iPhone SE), scrolled to the top: the end screen always overflows this.
+    await page.setViewportSize({ width: 375, height: 667 });
+    await g(page, () => window.scrollTo(0, 0));
+    for (const id of ['btn-again', 'btn-menu']) {
+      const onTop = await g(page, (bid: string) => {
+        const r = document.getElementById(bid)!.getBoundingClientRect();
+        return r.bottom <= innerHeight && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.id === bid;
+      }, id);
+      assert.ok(onTop, `${id} visible without scrolling`);
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
     await shot(page, 'mlb-over');
     return page;
   },

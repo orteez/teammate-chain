@@ -208,8 +208,11 @@ async function endGame() {
   if (qualifies) {
     const input = $<HTMLInputElement>('player-name');
     input.value = store.get('name', '');
-    input.focus();
-    input.select();
+    // Focus only with a real keyboard: on phones it would pop the on-screen keyboard over the exits.
+    if (matchMedia('(pointer: fine)').matches) {
+      input.focus();
+      input.select();
+    }
     form.onsubmit = async (e) => {
       e.preventDefault();
       const name = input.value.trim() || 'Anonymous';
