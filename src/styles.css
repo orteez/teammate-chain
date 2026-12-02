@@ -179,6 +179,8 @@ body {
 @keyframes settle { 0% { transform: translateY(-6px) scale(1.2); } 100% { transform: none; } }
 .mystery-meta { color: var(--muted); font-size: 13px; margin: 4px 0 12px; }
 .teams { display: flex; flex-wrap: wrap; gap: 8px; }
+.teams .stint { display: flex; align-items: center; gap: 6px; }
+.team-arrow { font: 700 18px var(--font-led); color: var(--muted); line-height: 1; animation: pop .32s ease-out backwards; }
 .team { border-radius: 9px; padding: 7px 11px; min-width: 88px; display: flex; flex-direction: column; box-shadow: 0 4px 0 rgba(0,0,0,.35);
   animation: pop .32s cubic-bezier(.2, 1.5, .4, 1) backwards, idle 3.4s ease-in-out infinite; }
 .team .abbr { font: 700 18px var(--font-led); letter-spacing: 1px; }
@@ -323,12 +325,17 @@ button, a, .sport, .mode, .suggestions li { touch-action: manipulation; }
 .kb-open .mystery-name { font-size: 20px; }
 .kb-open .team { padding: 4px 8px; min-width: 64px; }
 .kb-open .team .tname { display: none; }
+.kb-open .team-arrow { font-size: 14px; }
+.kb-open .teams .stint { gap: 4px; }
 .kb-open .hint-row { padding-bottom: calc(var(--dock-h) + var(--kb, 0px) + 8px); }
 
 @media (max-width: 480px) {
   .hud-panel b { font-size: 18px; }
   .team { min-width: 72px; padding: 6px 9px; }
   .team .abbr { font-size: 15px; }
+  .teams { gap: 6px; }
+  .teams .stint { gap: 4px; }
+  .team-arrow { font-size: 15px; }
   .jumbotron { padding: 14px; min-height: 330px; }
   .court { grid-template-columns: 1fr 46px; }
   .shoot { padding: 0 12px; font-size: 13px; }

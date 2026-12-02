@@ -49,7 +49,8 @@ export function renderChain() {
 }
 
 // ---------- jumbotron ----------
-interface ChipOpts { showYears: boolean; shared?: Stint[] | null }
+// `ordered` (default true) means stints are in career order, so arrows show the moves.
+interface ChipOpts { showYears: boolean; shared?: Stint[] | null; ordered?: boolean }
 
 function teamChip(st: Stint, { showYears, shared }: ChipOpts, i = 0) {
   const s = sport();
@@ -64,7 +65,18 @@ function teamChip(st: Stint, { showYears, shared }: ChipOpts, i = 0) {
 }
 
 export function renderTeams(stints: Stint[], opts: ChipOpts) {
-  $('teams').innerHTML = stints.map((st, i) => teamChip(st, opts, i)).join('');
+  const ordered = opts.ordered ?? true;
+  const el = $('teams');
+  // The arrow trails the chip it leaves from, so when the row wraps (mostly on
+  // phones) a line ends with "TEAM →" and every line starts flush left.
+  const last = stints.length - 1;
+  el.innerHTML = stints
+    .map((st, i) => {
+      const chip = teamChip(st, opts, i);
+      if (!ordered || i === last) return `<div class="stint">${chip}</div>`;
+      return `<div class="stint">${chip}<span class="team-arrow" aria-hidden="true" style="animation-delay:${(i + 1) * 70}ms">→</span></div>`;
+    })
+    .join('');
 }
 
 export function hideResult() {
@@ -100,7 +112,7 @@ export function renderLevel() {
   if (!c.stage.ordered) meta.push('order shuffled');
   $('mystery-meta').textContent = meta.join(' · ');
   // Early levels outline the team(s) they shared with the anchor.
-  renderTeams(c.stints, { showYears: c.showYears, shared: c.stage.years ? c.shared : null });
+  renderTeams(c.stints, { showYears: c.showYears, shared: c.stage.years ? c.shared : null, ordered: c.stage.ordered });
   renderHints();
 }
 
