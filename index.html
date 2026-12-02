@@ -109,7 +109,7 @@
 
         <div class="shotclock" id="shotclock" aria-hidden="true">
           <div class="sc-zones" id="sc-zones"></div>
-          <div class="sc-marker" id="sc-marker"><span></span></div>
+          <div class="sc-marker" id="sc-marker"><span></span><b class="sc-time" id="sc-time">30</b></div>
         </div>
       </div>
 
@@ -124,16 +124,14 @@
 
       <!-- thumb-zone dock -->
       <div class="dock">
-        <div class="ring" id="ring">
-          <svg viewBox="0 0 44 44"><circle class="ring-bg" cx="22" cy="22" r="19" /><circle class="ring-fg" id="ring-fg" cx="22" cy="22" r="19" /></svg>
-          <span class="led" id="ring-text">30</span>
-        </div>
-        <div class="input-wrap">
+        <div class="dock-bar" id="dock-bar">
           <ul class="suggestions" id="suggestions"></ul>
-          <input id="guess" type="text" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="go" placeholder="Type a player…" />
+          <div class="input-wrap">
+            <input id="guess" type="text" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="go" placeholder="Type a player…" aria-label="Player name" />
+          </div>
+          <button class="btn primary shoot" id="btn-shoot">SHOOT</button>
+          <button class="btn primary next" id="btn-next" hidden><span>NEXT ▶</span><i class="next-bar" id="next-bar"></i></button>
         </div>
-        <button class="btn primary shoot" id="btn-shoot">SHOOT</button>
-        <button class="btn primary next" id="btn-next" hidden><span>NEXT ▶</span><i class="next-bar" id="next-bar"></i></button>
       </div>
 
       <div class="overlay" id="overlay"></div>

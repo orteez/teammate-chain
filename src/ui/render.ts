@@ -114,7 +114,7 @@ export function renderHints() {
   $<HTMLButtonElement>('btn-shoot').disabled = state.busy;
 }
 
-// ---------- shot clock + ring ----------
+// ---------- shot clock (gauge + seconds riding on its marker) ----------
 export function buildShotClock() {
   let upper = 1;
   $('sc-zones').innerHTML = game()
@@ -131,7 +131,7 @@ export function setShotClock(speed: number, timeLeft?: number) {
   const tier = game().speedTierFor(speed);
   const color = tierColor(tier);
   const marker = $('sc-marker');
-  marker.style.top = ((1 - speed) * 100).toFixed(2) + '%';
+  marker.style.setProperty('--p', ((1 - speed) * 100).toFixed(2) + '%');
   marker.style.setProperty('--mc', color);
   let passed = true;
   for (const z of $('sc-zones').children as HTMLCollectionOf<HTMLElement>) {
@@ -140,21 +140,17 @@ export function setShotClock(speed: number, timeLeft?: number) {
     z.classList.toggle('active', active);
     z.classList.toggle('passed', passed && !active);
   }
-  const ring = $('ring');
-  ring.style.setProperty('--rc', color);
-  ($('ring-fg') as unknown as SVGElement).style.strokeDashoffset = (119.38 * (1 - speed)).toFixed(2);
-  if (timeLeft != null) $('ring-text').textContent = String(Math.ceil(timeLeft));
-  ring.classList.toggle('low', timeLeft != null && timeLeft <= 5 && timeLeft > 0);
+  $('sc-time').textContent = timeLeft != null ? String(Math.ceil(timeLeft)) : '';
+  $('shotclock').classList.toggle('low', timeLeft != null && timeLeft <= 5 && timeLeft > 0);
 }
 
 /** Violation look: no shot, clock frozen red at zero. */
 export function setViolation(on: boolean) {
   $('shotclock').classList.toggle('violation', on);
-  $('ring').classList.toggle('violation', on);
   if (on) {
-    $('sc-marker').style.top = '100%';
-    ($('ring-fg') as unknown as SVGElement).style.strokeDashoffset = '119.38';
-    $('ring-text').textContent = '0';
+    $('shotclock').classList.remove('low');
+    $('sc-marker').style.setProperty('--p', '100%');
+    $('sc-time').textContent = '0';
     for (const z of $('sc-zones').children) { z.classList.remove('active'); z.classList.add('passed'); }
   }
 }

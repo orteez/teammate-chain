@@ -53,7 +53,7 @@ Players who share a name show their career years in autocomplete.
 
 ## Look & feel
 Arena-scoreboard theme (Silkscreen LED type + Chakra Petch, from Google Fonts, with system-font fallbacks offline).
-- **Shot clock**: the vertical gauge beside the jumbotron shows the speed tiers (Swish → Fast Break → Jumper → Buzzer Beater). The marker drops as points drain; the circular timer in the dock matches its color.
+- **Shot clock**: the vertical gauge beside the jumbotron shows the speed tiers (Swish → Fast Break → Jumper → Buzzer Beater). The marker drops as points drain, carrying a seconds badge that pulses in the last 5 seconds.
 - **Reveal**: the name split-flaps in, the tier banner slams over the jumbotron with a one-liner, and points count up into the score. Tap **NEXT** or press Enter/Space to skip the pause.
 - **Misses**: wrong guesses are a BRICK (rim shake, −3s); unknown names get a gentle no-penalty note; timeouts and skips show SHOT CLOCK VIOLATION / TURNOVER.
 - Ambient arena lights, crowd flashes and idle chip motion are CSS-only and switch off under `prefers-reduced-motion`.

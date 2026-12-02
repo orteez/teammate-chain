@@ -268,7 +268,7 @@ function submit(text: string, playerId?: number) {
     case 'wrong':
       state.theme.shot('brick', shotCtx(() => sfx.brick()));
       feedback(`${labels().wrong} — not ${res.player.name}  −${res.penalty}s`, 'brick');
-      restartAnim(input, 'wrong');
+      restartAnim($('dock-bar'), 'wrong');
       restartAnim($('card'), 'rim-shake');
       restartAnim($('sc-marker'), 'jolt');
       input.value = '';
@@ -286,7 +286,7 @@ function submitCurrent() {
 
 export function bindPlay() {
   const input = $<HTMLInputElement>('guess');
-  input.addEventListener('input', () => { activeSuggestion = 0; input.classList.remove('wrong'); renderSuggestions(); });
+  input.addEventListener('input', () => { activeSuggestion = 0; $('dock-bar').classList.remove('wrong'); renderSuggestions(); });
   input.addEventListener('keydown', (e) => {
     const n = suggestionItems().length;
     // Visual list is bottom-up, so ArrowUp moves to the next-ranked match.
