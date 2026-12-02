@@ -1,0 +1,81 @@
+/* =========================================================
+   Baseball theme — ballpark diamond, outfield wall, spinning ball
+   (active when <body class="theme-baseball">)
+   ========================================================= */
+
+/* ---------- diamond (perspective, under the lights) ---------- */
+.bs-park {
+  position: absolute; left: -35%; right: -35%; bottom: -12vh; height: 110vh;
+  transform: perspective(760px) rotateX(54deg); transform-origin: 50% 100%;
+}
+.bs-grass {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(ellipse 60% 45% at 50% 40%, rgba(220,255,220,.14), transparent 70%),     /* lights on the grass */
+    repeating-linear-gradient(45deg, rgba(255,255,255,.035) 0 46px, transparent 46px 92px),  /* checkerboard mowing */
+    repeating-linear-gradient(-45deg, rgba(0,0,0,.06) 0 46px, transparent 46px 92px),
+    #2b7f38;
+}
+.bs-marks { position: absolute; inset: 0; width: 100%; height: 100%; }
+.bs-dirt { fill: #b5703f; }
+.bs-infield-grass { fill: #2f8a3c; }
+.bs-foul { fill: none; stroke: rgba(255,255,255,.85); stroke-width: 3; vector-effect: non-scaling-stroke; }
+.bs-mound { fill: #c07a47; stroke: rgba(0,0,0,.15); stroke-width: 1; }
+.bs-rubber, .bs-base { fill: #f6f1e6; }
+.bs-far-wall { position: absolute; left: 50%; top: 1%; width: 46%; transform: translateX(-50%); opacity: .85; }
+.bs-far-wall svg { width: 100%; height: auto; display: block; overflow: visible; }
+.bs-park::after { content: ''; position: absolute; inset: 0;
+  background: linear-gradient(0deg, rgba(6,9,17,.08) 0%, rgba(6,9,17,.3) 35%, rgba(6,9,17,.8) 75%, rgba(6,9,17,.98) 100%); }
+.theme-baseball .crowd { bottom: auto; top: 0; height: 30vh; }
+
+/* outfield wall (shared by the far wall and the cut-scene wall) */
+.bs-wall-face { fill: #155b3a; stroke: #0b3a24; stroke-width: 1.5; }
+.bs-wall-pad { fill: none; stroke: #ffd21f; stroke-width: 3; filter: drop-shadow(0 0 4px rgba(255,210,31,.55)); }
+.bs-wall-mark { font: 700 13px var(--font-led); fill: rgba(255,255,255,.8); letter-spacing: 1px; }
+
+/* ---------- tossed / spinning ball ---------- */
+.bs-toss { position: relative; width: 44px; height: 96px; margin: 0 auto; }
+.bs-ball { position: absolute; left: 0; bottom: 10px; width: 44px; height: 44px; }
+.bs-ball svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 0 10px rgba(255,255,255,.25)); }
+.bs-shadow { position: absolute; left: 6px; right: 6px; bottom: 2px; height: 7px; border-radius: 50%; background: rgba(0,0,0,.55); filter: blur(2px); }
+.bs-toss.idle { margin-top: 6px; margin-bottom: -18px; }
+.bs-toss.idle .bs-ball { animation: bs-float 1.7s ease-in-out infinite, bs-spin 1.1s linear infinite; }
+.bs-toss.idle .bs-shadow { animation: bs-shadow 1.7s ease-in-out infinite; }
+@keyframes bs-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -40px; } }
+@keyframes bs-spin { to { rotate: 360deg; } }
+@keyframes bs-shadow { 0%, 100% { transform: scale(1); opacity: .65; } 50% { transform: scale(.55); opacity: .25; } }
+
+/* countdown: one toss per beat */
+.bs-count { display: flex; flex-direction: column; align-items: center; }
+.bs-count .bs-toss { width: 60px; height: 116px; }
+.bs-count .bs-ball { width: 60px; height: 60px; animation: bs-pop .52s cubic-bezier(.3,0,.5,1) both, bs-spin .52s linear; }
+.bs-count .bs-shadow { animation: bs-shadow .52s ease-in-out both; }
+@keyframes bs-pop { 0% { translate: 0 0; } 50% { translate: 0 -50px; } 100% { translate: 0 0; } }
+
+/* ---------- hit cut-scene ---------- */
+.court { position: relative; }
+.bs-scene { position: absolute; inset: 0; z-index: 6; pointer-events: none; display: none; overflow: visible; }
+.bs-wall { position: absolute; }
+.bs-wall svg { width: 100%; height: auto; display: block; overflow: visible; }
+.bs-wall.gone .bs-wall-pad { stroke: #fff6b0; filter: drop-shadow(0 0 10px #ffd21f) drop-shadow(0 0 22px rgba(255,210,31,.7)); transition: all .15s; }
+.bs-wall.hit { animation: bs-wall-shake .3s ease-out; }
+@keyframes bs-wall-shake { 30% { transform: translateY(-2px); } 60% { transform: translateY(1px); } }
+.bs-mitt { position: absolute; width: 60px; height: 60px; opacity: 0; }
+.bs-mitt svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 4px 6px rgba(0,0,0,.5)); }
+.bs-burst { position: absolute; inset: 0; }
+.bs-burst i { position: absolute; left: 0; top: 0; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; box-shadow: 0 0 8px currentColor; }
+.bs-shot-ball { position: absolute; left: 0; top: 0; width: 30px; height: 30px; will-change: transform; }
+.bs-shot-ball svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 4px 6px rgba(0,0,0,.5)); }
+.theme-baseball .jumbotron.shooting > :not(.result) { opacity: .25; transition: opacity .15s; }
+
+/* ---------- lives as baseballs ---------- */
+.theme-baseball .life { background: radial-gradient(circle at 35% 35%, #fff, #ece4d4 60%, #b9b0a0); box-shadow: 0 0 6px rgba(255,255,255,.45); }
+.theme-baseball .life::after { background:
+  radial-gradient(circle at -20% 50%, transparent 52%, #d2343a 52% 60%, transparent 60%),
+  radial-gradient(circle at 120% 50%, transparent 52%, #d2343a 52% 60%, transparent 60%); }
+.theme-baseball .life.lost { background: #1b2234; box-shadow: none; }
+.theme-baseball .life.lost::after { opacity: .25; }
+
+@media (prefers-reduced-motion: reduce) {
+  .bs-scene { display: none !important; }
+}
