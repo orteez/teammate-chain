@@ -1,9 +1,18 @@
 /*
- * Checks sport data integrity and simulates games for every era mode.
+ * Checks sport data integrity (data/sports/*.json, from tools/build-*.ts) and simulates games for every era mode.
  *   npx tsx tools/validate.ts [sportId]      (or: npm run validate)
  */
+import fs from 'node:fs';
+import path from 'node:path';
 import { MAX_MYSTERY_TIER, MODES, Game, buildIndex, careerMid, normalize } from '../src/core/engine';
-import { CATALOG, loadSport } from '../src/sports';
+import { CATALOG, loadSport, setSportDataSource } from '../src/sports';
+import { SPORTS_DIR } from './lib';
+
+setSportDataSource(async (id) => {
+  const file = path.join(SPORTS_DIR, `${id}.json`);
+  if (!fs.existsSync(file)) throw new Error(`${path.relative(process.cwd(), file)} is missing: run \`npm run data:${id}\` (or \`npm run data\` for every sport)`);
+  return JSON.parse(fs.readFileSync(file, 'utf8'));
+});
 
 let failed = false;
 const fail = (m: string) => { failed = true; console.log('  ✗', m); };
@@ -32,7 +41,11 @@ for (const meta of CATALOG) {
   }
   const shared = [...idx.byName.values()].filter((a) => a.length > 1).length;
   console.log(`  ${shared} names shared by more than one player (disambiguated by years in autocomplete)`);
-  const lonely = sport.players.filter((p) => idx.teammates[p.id].size === 0);
+  // From the rosters, not idx.teammates(): that caches every player's teammate map (gigabytes for the NFL).
+  const lonely = sport.players.filter((p) => p.stints.every((st) => {
+    for (let y = st.from; y <= st.to; y++) if ((idx.rosters.get(`${st.team}:${y}`)?.length ?? 0) > 1) return false;
+    return true;
+  }));
   if (lonely.length) console.log(`  note: ${lonely.length} players with no teammates in data (e.g. ${lonely.slice(0, 3).map((p) => p.name).join(', ')})`);
 
   for (const mode of MODES) {
@@ -48,13 +61,14 @@ for (const meta of CATALOG) {
       if (!mode.test(careerMid(anchor))) fail(`${mode.id}: anchor ${anchor.name} outside era`);
       while (g.level < CAP && g.nextLevel()) {
         const t = g.current!.target;
-        if (!idx.teammates[anchor.id].has(t.id)) fail(`${t.name} is not a teammate of ${anchor.name}`);
+        if (!idx.teammates(anchor.id).has(t.id)) fail(`${t.name} is not a teammate of ${anchor.name}`);
         if (t.tier > MAX_MYSTERY_TIER) fail(`deep cut ${t.name} used as mystery player`);
         // Typed name and autocomplete pick (by id) must both work.
         const res = r % 2 ? g.guess(t.name) : g.guess('', t.id);
         if (res.result !== 'correct') { fail(`guess failed: ${t.name} (${res.result})`); break; }
       }
-      lens.push(g.totalLevels);
+      if (g.level > 6 || (g.level < 6 && !g.completed)) fail(`${mode.id}: classic game ended at level ${g.level}`);
+      lens.push(g.notableTeammates(anchor.id).length);
     }
     lens.sort((a, b) => a - b);
     const ex = anchors.slice().sort((a, b) => a.tier - b.tier).slice(0, 4).map((p) => p.name).join(', ');
@@ -62,8 +76,23 @@ for (const meta of CATALOG) {
   }
 
   if (!MODES.some((m) => new Game(sport, { mode: m.id }).modeAvailable())) fail('no era mode is playable');
+  // Unlimited hardcore: long runs hand over to new anchors and every guess (by name) still resolves.
+  for (let r = 0; r < 5; r++) {
+    const g = new Game(sport, { mode: 'alltime', length: null, difficulty: 'hardcore' });
+    g.start();
+    while (g.level < 400 && g.nextLevel()) {
+      const res = g.guess(g.current!.target.name);
+      if (res.result !== 'correct') { fail(`unlimited guess failed: ${g.current!.target.name} (${res.result})`); break; }
+    }
+    if (g.level < 400 && !g.completed) fail('unlimited run stopped early');
+    if (r === 0) console.log(`  Unlimited  400 levels, ${g.anchors.length} anchors`);
+  }
   // Autocomplete: a surname typed alone must surface current notable players, not only names starting with it.
-  const SURNAME_CHECKS: Record<string, [string, string][]> = { nba: [['White', 'Derrick White'], ['Davis', 'Anthony Davis']] };
+  const SURNAME_CHECKS: Record<string, [string, string][]> = {
+    nba: [['White', 'Derrick White'], ['Davis', 'Anthony Davis']],
+    nfl: [['Brady', 'Tom Brady'], ['Mahomes', 'Patrick Mahomes'], ['Rice', 'Jerry Rice']],
+    mlb: [['Judge', 'Aaron Judge'], ['Ohtani', 'Shohei Ohtani'], ['Ruth', 'Babe Ruth']],
+  };
   for (const [q, name] of SURNAME_CHECKS[meta.id] || []) {
     const shown = new Game(sport).suggest(q).map((s) => s.player.name);
     if (!shown.includes(name)) fail(`autocomplete "${q}" does not show ${name} (shows ${shown.join(', ')})`);

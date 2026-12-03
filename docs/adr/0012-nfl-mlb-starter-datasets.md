@@ -1,6 +1,6 @@
 # 12. Hand-curated NFL and MLB starter datasets
 
-- Status: Accepted (expected to be superseded by generated datasets)
+- Status: Superseded by [ADR 19](0019-nfl-mlb-data-pipelines.md)
 - Date: 2026-12-01
 
 ## Context

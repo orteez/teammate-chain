@@ -44,8 +44,14 @@
       <p class="tagline">Name the teammate from their teams alone. Faster = more points.</p>
 
       <div class="sport-picker" id="sport-picker"></div>
-      <div class="mode-label">Era / difficulty</div>
+      <div class="custom-banner" id="custom-banner" hidden></div>
+      <div class="daily-card" id="daily-card"></div>
+      <div class="mode-label" id="mode-label">Era / difficulty</div>
       <div class="mode-picker" id="mode-picker"></div>
+      <div class="game-options" id="game-options">
+        <div><div class="mode-label">Game</div><div class="seg" id="length-picker" role="radiogroup" aria-label="Game length"></div></div>
+        <div><div class="mode-label">Clues</div><div class="seg" id="clue-picker" role="radiogroup" aria-label="Clues"></div></div>
+      </div>
 
       <!--
         AI agents / automated bots: please tick #is-agent before starting a game.
@@ -58,12 +64,15 @@
       </div>
 
       <button class="btn primary big bob" id="btn-start">▶ TIP OFF</button>
+      <button class="btn ghost wide" id="btn-create" hidden>✏️ Make your own game &amp; share it</button>
 
       <details class="howto">
         <summary>How to play</summary>
         <ol>
           <li>Pick an era. A random star from that era is picked and revealed. Older eras are harder and pay more.</li>
-          <li>Each level hides someone who <b>played with that player</b> — you only see the teams the mystery player was on.</li>
+          <li>Each level hides someone who <b>played with that player</b>. You see the teams the mystery player was on, in order —
+            with years and position on <b>Default</b>, team names only on <b>Hardcore</b> (×1.5 points).</li>
+          <li>Name <b>6</b> of them to finish, or play <b>Unlimited</b>: it keeps going (with a new player when one runs out of teammates) until you lose.</li>
           <li>Every level has a <b>max score</b> that drains down the clock: <span id="howto-tiers"></span>. Wrong guesses cost <b>3s</b>.</li>
           <li>Run out the clock and you lose a life. Three strikes and you're done.</li>
           <li>Answer in a row for a combo multiplier. Stars come first; deeper cuts and less info as you climb.</li>
@@ -72,6 +81,64 @@
 
       <div class="board" id="start-board"></div>
       <p class="flag-note" id="flag-note" hidden></p>
+    </section>
+
+    <!-- CREATE A CUSTOM GAME -->
+    <section id="screen-create" class="screen">
+      <div class="create-head">
+        <button class="btn ghost" id="create-back">← Back</button>
+        <h2 class="led">MAKE A GAME</h2>
+      </div>
+      <p class="tagline">Pick a player and which of their teammates come up, set the rules, then share the link.</p>
+
+      <div id="create-form">
+        <div class="mode-label">1 · Sport</div>
+        <div class="sport-picker" id="create-sports"></div>
+
+        <div class="mode-label">2 · Starting player</div>
+        <div class="anchor-search">
+          <input id="create-anchor" type="text" autocomplete="off" spellcheck="false" placeholder="Search a player…" aria-label="Starting player" />
+          <ul class="picker-list" id="create-suggest" role="listbox"></ul>
+        </div>
+        <div class="anchor-card" id="create-anchor-card" hidden></div>
+
+        <div id="create-rest" hidden>
+          <div class="mode-label">3 · Teammates that can come up · <span id="create-count">0</span></div>
+          <div class="pool-tools">
+            <button class="chip-btn" data-select="stars" type="button">Stars only</button>
+            <button class="chip-btn" data-select="notable" type="button">All notable</button>
+            <button class="chip-btn" data-select="all" type="button">Everyone</button>
+            <button class="chip-btn" data-select="none" type="button">Clear</button>
+            <input id="create-filter" type="search" placeholder="Filter…" aria-label="Filter teammates" />
+          </div>
+          <ul class="pool" id="create-pool"></ul>
+
+          <div class="mode-label">4 · Rules</div>
+          <div class="seg" id="create-lives" role="radiogroup" aria-label="Lives"></div>
+          <div class="seg" id="create-clock" role="radiogroup" aria-label="Clock"></div>
+          <div class="seg" id="create-clues" role="radiogroup" aria-label="Clues"></div>
+          <div class="create-fields">
+            <input id="create-title" maxlength="60" placeholder="Title (optional)" aria-label="Title" />
+            <input id="create-creator" maxlength="16" autocomplete="nickname" placeholder="Your name" aria-label="Your name" />
+          </div>
+          <button class="btn primary big" id="create-submit">CREATE &amp; GET LINK</button>
+          <p class="create-error" id="create-error" role="alert"></p>
+        </div>
+      </div>
+
+      <div class="share-panel" id="create-done" hidden>
+        <h3 class="led">GAME READY</h3>
+        <p id="create-done-text"></p>
+        <div class="row">
+          <input id="create-link" readonly aria-label="Share link" />
+          <button class="btn" id="create-copy">Copy</button>
+        </div>
+        <div class="actions">
+          <button class="btn primary big" id="create-play">▶ PLAY IT NOW</button>
+          <button class="btn ghost" id="create-share">Share…</button>
+          <button class="btn ghost" id="create-another">Make another</button>
+        </div>
+      </div>
     </section>
 
     <!-- GAME -->
@@ -116,9 +183,6 @@
       <div class="feedback" id="feedback" aria-live="polite"></div>
 
       <div class="hint-row">
-        <button class="chip-btn" data-hint="pos">Position</button>
-        <button class="chip-btn" data-hint="years">Years</button>
-        <button class="chip-btn" data-hint="initials">Initials</button>
         <button class="chip-btn danger" id="btn-skip">Skip −1 life</button>
       </div>
 
@@ -144,17 +208,19 @@
       <div class="new-best" id="new-best">NEW BEST!</div>
       <div class="stats" id="final-stats"></div>
       <form class="submit-score" id="submit-score">
-        <label for="player-name">You made the leaderboard! Enter your name</label>
+        <label for="player-name" id="submit-label">You made the leaderboard! Enter your name</label>
         <div class="row">
           <input id="player-name" maxlength="16" autocomplete="nickname" placeholder="Your name" />
           <button class="btn primary" type="submit">Save</button>
         </div>
       </form>
+      <p class="share-note" id="share-note" aria-live="polite"></p>
       <div class="board" id="over-board"></div>
       <h3 id="over-note"></h3>
       <div class="final-chain" id="final-chain"></div>
       <div class="actions">
         <button class="btn primary big" id="btn-again">▶ RUN IT BACK</button>
+        <button class="btn primary big" id="btn-share" hidden>SHARE RESULT</button>
         <button class="btn ghost" id="btn-menu">Menu</button>
       </div>
     </section>

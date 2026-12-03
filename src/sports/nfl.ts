@@ -1,143 +1,19 @@
 /*
- * NFL starter data — hand-curated, ~65 players clustered around a few franchises
- * so they connect as teammates. Season keys = calendar season (2023 = 2023 season).
- * Current through the 2025 season. Mid-season moves list the year on both teams.
- * Format: "Full Name|POS|TIER|TEAM:from-to,TEAM:from-to|alias;alias"
+ * NFL: every NFL/AFL/AAFC player since 1920. Players and teams are built by tools/build-nfl.ts (nflverse rosters),
+ * stored in the database and served by the API; this file holds the sport's vocabulary.
+ * Season keys = the season's year (2023 = the 2023 season).
  */
-import type { Team } from '../types';
 import { defineSport } from './registry';
-
-const teams: Record<string, Team> = {
-  ARI: { name: 'Arizona Cardinals', colors: ['#97233F', '#fff'] },
-  ATL: { name: 'Atlanta Falcons', colors: ['#A71930', '#fff'] },
-  BAL: { name: 'Baltimore Ravens', colors: ['#241773', '#fff'] },
-  BUF: { name: 'Buffalo Bills', colors: ['#00338D', '#fff'] },
-  CAR: { name: 'Carolina Panthers', colors: ['#0085CA', '#101820'] },
-  CHI: { name: 'Chicago Bears', colors: ['#0B162A', '#C83803'] },
-  CIN: { name: 'Cincinnati Bengals', colors: ['#FB4F14', '#000'] },
-  CLE: { name: 'Cleveland Browns', colors: ['#311D00', '#FF3C00'] },
-  DAL: { name: 'Dallas Cowboys', colors: ['#003594', '#fff'] },
-  DEN: { name: 'Denver Broncos', colors: ['#FB4F14', '#002244'] },
-  DET: { name: 'Detroit Lions', colors: ['#0076B6', '#fff'] },
-  GB: { name: 'Green Bay Packers', colors: ['#203731', '#FFB612'] },
-  HOU: { name: 'Houston Texans', colors: ['#03202F', '#fff'] },
-  IND: { name: 'Indianapolis Colts', colors: ['#002C5F', '#fff'] },
-  JAX: { name: 'Jacksonville Jaguars', colors: ['#006778', '#D7A22A'] },
-  KC: { name: 'Kansas City Chiefs', colors: ['#E31837', '#FFB81C'] },
-  LV: { name: 'Las Vegas Raiders', colors: ['#000', '#A5ACAF'] },
-  OAK: { name: 'Oakland Raiders', colors: ['#000', '#A5ACAF'] },
-  LAC: { name: 'Los Angeles Chargers', colors: ['#0080C6', '#FFC20E'] },
-  SD: { name: 'San Diego Chargers', colors: ['#002A5E', '#FFC20E'] },
-  LAR: { name: 'Los Angeles Rams', colors: ['#003594', '#FFD100'] },
-  STL: { name: 'St. Louis Rams', colors: ['#002244', '#B3995D'] },
-  MIA: { name: 'Miami Dolphins', colors: ['#008E97', '#fff'] },
-  MIN: { name: 'Minnesota Vikings', colors: ['#4F2683', '#FFC62F'] },
-  NE: { name: 'New England Patriots', colors: ['#002244', '#C60C30'] },
-  NO: { name: 'New Orleans Saints', colors: ['#101820', '#D3BC8D'] },
-  NYG: { name: 'New York Giants', colors: ['#0B2265', '#fff'] },
-  NYJ: { name: 'New York Jets', colors: ['#125740', '#fff'] },
-  PHI: { name: 'Philadelphia Eagles', colors: ['#004C54', '#fff'] },
-  PIT: { name: 'Pittsburgh Steelers', colors: ['#101820', '#FFB612'] },
-  SEA: { name: 'Seattle Seahawks', colors: ['#002244', '#69BE28'] },
-  SF: { name: 'San Francisco 49ers', colors: ['#AA0000', '#B3995D'] },
-  TB: { name: 'Tampa Bay Buccaneers', colors: ['#D50A0A', '#fff'] },
-  TEN: { name: 'Tennessee Titans', colors: ['#0C2340', '#4B92DB'] },
-  WAS: { name: 'Washington Commanders', colors: ['#5A1414', '#FFB612'] },
-};
-
-const rawPlayers = [
-  // Patriots / Bucs
-  "Tom Brady|QB|1|NE:2000-2019,TB:2020-2022|TB12",
-  "Rob Gronkowski|TE|1|NE:2010-2018,TB:2020-2021|Gronk",
-  "Julian Edelman|WR|2|NE:2009-2020",
-  "Randy Moss|WR|1|MIN:1998-2004,OAK:2005-2006,NE:2007-2010,MIN:2010,TEN:2010,SF:2012",
-  "Wes Welker|WR|2|SD:2004,MIA:2004-2006,NE:2007-2012,DEN:2013-2014,STL:2015",
-  "Danny Amendola|WR|3|STL:2009-2012,NE:2013-2017,MIA:2018,DET:2019-2020,HOU:2021",
-  "Antonio Brown|WR|1|PIT:2010-2018,NE:2019,TB:2020-2021|AB",
-  "Mike Evans|WR|1|TB:2014-2025",
-  "Chris Godwin|WR|2|TB:2017-2025",
-  "Leonard Fournette|RB|3|JAX:2017-2019,TB:2020-2022,BUF:2023",
-  "Jimmy Garoppolo|QB|3|NE:2014-2017,SF:2017-2022,LV:2023,LAR:2024-2025",
-  "Darrelle Revis|CB|1|NYJ:2007-2012,TB:2013,NE:2014,NYJ:2015-2016,KC:2017",
-  "Richard Sherman|CB|1|SEA:2011-2017,SF:2018-2020,TB:2021",
-  "Julio Jones|WR|1|ATL:2011-2020,TEN:2021,TB:2022,PHI:2023",
-  "Le'Veon Bell|RB|2|PIT:2013-2017,NYJ:2019-2020,KC:2020,BAL:2021,TB:2021",
-  "Cam Newton|QB|1|CAR:2011-2019,NE:2020,CAR:2021",
-  // Colts / Broncos
-  "Peyton Manning|QB|1|IND:1998-2011,DEN:2012-2015",
-  "Reggie Wayne|WR|1|IND:2001-2014",
-  "Marvin Harrison|WR|1|IND:1996-2008",
-  "Edgerrin James|RB|2|IND:1999-2005,ARI:2006-2008,SEA:2009|Edge",
-  "Dwight Freeney|DE|2|IND:2002-2012,SD:2013-2014,ARI:2015,ATL:2016,SEA:2017,DET:2017",
-  "Demaryius Thomas|WR|2|DEN:2010-2018,HOU:2018,NYJ:2019",
-  "Emmanuel Sanders|WR|3|PIT:2010-2013,DEN:2014-2019,SF:2019,NO:2020,BUF:2021",
-  "Von Miller|LB|1|DEN:2011-2021,LAR:2021,BUF:2022-2024,WAS:2025",
-  // Rams / Lions
-  "Aaron Donald|DT|1|STL:2014-2015,LAR:2016-2023",
-  "Matthew Stafford|QB|1|DET:2009-2020,LAR:2021-2025",
-  "Cooper Kupp|WR|2|LAR:2017-2024,SEA:2025",
-  "Odell Beckham Jr.|WR|2|NYG:2014-2018,CLE:2019-2021,LAR:2021,BAL:2023,MIA:2024|OBJ",
-  "Calvin Johnson|WR|1|DET:2007-2015|Megatron",
-  "Jared Goff|QB|2|LAR:2016-2020,DET:2021-2025",
-  "Amon-Ra St. Brown|WR|2|DET:2021-2025",
-  // Chiefs / 49ers
-  "Patrick Mahomes|QB|1|KC:2017-2025",
-  "Travis Kelce|TE|1|KC:2013-2025",
-  "Tyreek Hill|WR|1|KC:2016-2021,MIA:2022-2025|Cheetah",
-  "Alex Smith|QB|2|SF:2005-2012,KC:2013-2017,WAS:2018-2020",
-  "Jamaal Charles|RB|2|KC:2008-2016,DEN:2017,JAX:2018",
-  "JuJu Smith-Schuster|WR|3|PIT:2017-2021,KC:2022,NE:2023,KC:2024-2025",
-  "Frank Gore|RB|2|SF:2005-2014,IND:2015-2017,MIA:2018,BUF:2019,NYJ:2020",
-  "Christian McCaffrey|RB|1|CAR:2017-2022,SF:2022-2025|CMC",
-  "George Kittle|TE|1|SF:2017-2025",
-  "Deebo Samuel|WR|2|SF:2019-2024,WAS:2025",
-  // Packers / Raiders / Seahawks
-  "Aaron Rodgers|QB|1|GB:2005-2022,NYJ:2023-2024,PIT:2025",
-  "Davante Adams|WR|1|GB:2014-2021,LV:2022-2024,NYJ:2024,LAR:2025",
-  "Jordy Nelson|WR|2|GB:2008-2017,OAK:2018",
-  "Brett Favre|QB|1|ATL:1991,GB:1992-2007,NYJ:2008,MIN:2009-2010",
-  "Clay Matthews|LB|2|GB:2009-2018,LAR:2019",
-  "Derek Carr|QB|2|OAK:2014-2019,LV:2020-2022,NO:2023-2024",
-  "Josh Jacobs|RB|2|OAK:2019,LV:2020-2023,GB:2024-2025",
-  "Marshawn Lynch|RB|1|BUF:2007-2010,SEA:2010-2015,OAK:2017-2018,SEA:2019|Beast Mode",
-  "Russell Wilson|QB|1|SEA:2012-2021,DEN:2022-2023,PIT:2024,NYG:2025",
-  "DK Metcalf|WR|2|SEA:2019-2024,PIT:2025",
-  "Tyler Lockett|WR|3|SEA:2015-2024,TEN:2025",
-  // Bills / Vikings / Eagles / Giants
-  "Josh Allen|QB|1|BUF:2018-2025",
-  "Stefon Diggs|WR|1|MIN:2015-2019,BUF:2020-2023,HOU:2024,NE:2025",
-  "Adam Thielen|WR|2|MIN:2014-2022,CAR:2023-2024",
-  "Kirk Cousins|QB|2|WAS:2012-2017,MIN:2018-2023,ATL:2024-2025",
-  "Justin Jefferson|WR|1|MIN:2020-2025|JJ",
-  "Jalen Hurts|QB|1|PHI:2020-2025",
-  "A.J. Brown|WR|1|TEN:2019-2021,PHI:2022-2025|AJ Brown",
-  "Saquon Barkley|RB|1|NYG:2018-2023,PHI:2024-2025",
-  "Eli Manning|QB|1|NYG:2004-2019",
-  // Ravens / Titans / Jets / Steelers
-  "Lamar Jackson|QB|1|BAL:2018-2025",
-  "Derrick Henry|RB|1|TEN:2016-2023,BAL:2024-2025|King Henry",
-  "Ray Lewis|LB|1|BAL:1996-2012",
-  "Ed Reed|S|1|BAL:2002-2012,HOU:2013,NYJ:2013",
-  "Joe Flacco|QB|2|BAL:2008-2018,DEN:2019,NYJ:2020-2022,PHI:2021,CLE:2023,IND:2024,CLE:2025,CIN:2025",
-  "Ben Roethlisberger|QB|1|PIT:2004-2021|Big Ben",
-  // Saints / Bengals / Falcons
-  "Drew Brees|QB|1|SD:2001-2005,NO:2006-2020",
-  "Michael Thomas|WR|2|NO:2016-2023",
-  "Joe Burrow|QB|1|CIN:2020-2025",
-  "Ja'Marr Chase|WR|1|CIN:2021-2025",
-  "Tee Higgins|WR|2|CIN:2020-2025",
-  "Matt Ryan|QB|1|ATL:2008-2021,IND:2022|Matty Ice",
-];
 
 export default defineSport({
   id: 'nfl',
   name: 'NFL',
   emoji: '🏈',
   theme: 'football',
-  minTeammates: 6, // small starter dataset
-  teams,
-  rawPlayers,
-  positions: { QB: 'Quarterback', RB: 'Running back', WR: 'Wide receiver', TE: 'Tight end', DE: 'Defensive end', DT: 'Defensive tackle', LB: 'Linebacker', CB: 'Cornerback', S: 'Safety' },
+  positions: {
+    QB: 'Quarterback', RB: 'Running back', FB: 'Fullback', WR: 'Wide receiver', TE: 'Tight end', OL: 'Offensive line', DL: 'Defensive line',
+    LB: 'Linebacker', CB: 'Cornerback', S: 'Safety', DB: 'Defensive back', K: 'Kicker', P: 'Punter', LS: 'Long snapper',
+  },
   labels: { start: '▶ KICKOFF', shoot: 'SNAP', wrong: 'INCOMPLETE' },
   speedTiers: [
     { id: 'touchdown', name: 'TOUCHDOWN', min: 0.8, color: '#39ff88', lines: ['Six on the board.', 'Took it to the house.', 'Spike it!'] },

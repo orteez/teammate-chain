@@ -1,6 +1,6 @@
 # 7. NBA data is generated from Basketball-Reference CSVs
 
-- Status: Accepted
+- Status: Accepted (output location changed by [ADR 21](0021-sport-data-in-the-database.md))
 - Date: 2026-12-01
 
 ## Context

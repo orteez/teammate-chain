@@ -14,9 +14,8 @@ export interface Stage {
   name: string;
   maxTier: number;
   time: number;
-  years: boolean;
-  pos: boolean;
-  ordered: boolean;
+  /** Default clues outline the team(s) shared with the anchor. */
+  outline?: boolean;
   obscure?: boolean;
 }
 
@@ -32,11 +31,11 @@ export interface Mode {
 // In-game ramp by level. `minLevel` is the first level the stage applies to.
 // Tier: 1 icon, 2 star, 3 rotation player, 4 deep cut (never a mystery player).
 export const STAGES: Stage[] = [
-  { minLevel: 1, name: 'Rookie', maxTier: 1, time: 30, years: true, pos: true, ordered: true },
-  { minLevel: 4, name: 'Starter', maxTier: 2, time: 25, years: true, pos: true, ordered: true },
-  { minLevel: 7, name: 'All-Star', maxTier: 3, time: 22, years: false, pos: true, ordered: true },
-  { minLevel: 10, name: 'MVP', maxTier: 3, time: 18, years: false, pos: false, ordered: true, obscure: true },
-  { minLevel: 13, name: 'Hall of Fame', maxTier: 3, time: 15, years: false, pos: false, ordered: false, obscure: true },
+  { minLevel: 1, name: 'Rookie', maxTier: 1, time: 30, outline: true },
+  { minLevel: 4, name: 'Starter', maxTier: 2, time: 25 },
+  { minLevel: 7, name: 'All-Star', maxTier: 3, time: 22 },
+  { minLevel: 10, name: 'MVP', maxTier: 3, time: 18, obscure: true },
+  { minLevel: 13, name: 'Hall of Fame', maxTier: 3, time: 15, obscure: true },
 ];
 
 // Era modes: pick who the anchor can be. Older eras are harder, so they pay more.
@@ -48,6 +47,48 @@ export const MODES: Mode[] = [
   { id: 'vintage', name: 'Vintage', label: '1947–1961', difficulty: 'Expert', mult: 2, test: (mid) => mid < 1962 },
   { id: 'alltime', name: 'All-Time', label: 'Any era', difficulty: 'Random', mult: 1.25, test: () => true },
 ];
+
+// What the mystery player's card shows. Team order (career order) is always kept.
+//   default:  teams + years + position
+//   hardcore: team names only (no codes, years or position) — pays more
+export type Difficulty = 'default' | 'hardcore';
+export const DIFFICULTIES: Record<Difficulty, { id: Difficulty; name: string; note: string; mult: number }> = {
+  default: { id: 'default', name: 'Default', note: 'Years + position shown', mult: 1 },
+  hardcore: { id: 'hardcore', name: 'Hardcore', note: 'Team names only · x1.5 pts', mult: 1.5 },
+};
+export const isDifficulty = (d: unknown): d is Difficulty => d === 'default' || d === 'hardcore';
+
+// How long a game is: name GAME_LENGTH teammates, or unlimited (until you're out of lives; when the anchor's
+// teammates run out, a new anchor takes over).
+export const GAME_LENGTH = 6;
+export type Length = 'classic' | 'unlimited';
+export const LENGTHS: Record<Length, { id: Length; name: string; note: string }> = {
+  classic: { id: 'classic', name: `${GAME_LENGTH} players`, note: `Name ${GAME_LENGTH} teammates` },
+  unlimited: { id: 'unlimited', name: 'Unlimited', note: 'Keep going until you lose' },
+};
+export const isLength = (l: unknown): l is Length => l === 'classic' || l === 'unlimited';
+
+// Not in the era picker. Daily: one game per day, the same for everyone (seeded by date), anchors from 1983 on
+// so most people know them. Custom: a player-made game (anchor and teammates chosen by its creator).
+export const DAILY_MODE: Mode = { id: 'daily', name: 'Daily', label: 'Same game for everyone', difficulty: 'Daily', mult: 1, test: (mid) => mid >= 1983 };
+export const CUSTOM_MODE: Mode = { id: 'custom', name: 'Custom', label: 'Made by a player', difficulty: 'Custom', mult: 1, test: () => true };
+export const findMode = (id: string | undefined): Mode | undefined => [...MODES, DAILY_MODE, CUSTOM_MODE].find((m) => m.id === id);
+
+/** Deterministic RNG from a string seed (FNV-1a hash -> mulberry32). */
+export function seededRng(seed: string): () => number {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619);
+  let a = h >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Today's daily-game key, by UTC date: "2026-12-02". */
+export const dayKey = (d = new Date()) => d.toISOString().slice(0, 10);
 
 // Speed tiers: where on the clock the answer landed (speed = time left / time limit).
 // Sports override with `speedTiers` (e.g. NFL: TOUCHDOWN / FIELD GOAL…).
@@ -63,15 +104,16 @@ export const MISS_OUTCOMES: Record<MissReason, MissOutcome> = {
 };
 
 export const LIVES = 3;
+export const MAX_LIVES = 5;
+export const MAX_COMBO = 2;
 const WRONG_PENALTY = 3; // seconds removed per wrong guess
-const HINT_COST = 0.25; // fraction of the level's points lost per hint
-const LEVEL_MAX_BASE = 1000; // level 1 max points
-const LEVEL_MAX_STEP = 250; // each level's max grows by this
+export const LEVEL_MAX_BASE = 1000; // level 1 max points
+export const LEVEL_MAX_STEP = 250; // each level's max grows by this
 const POINTS_FLOOR = 0.1; // a buzzer-beater still earns 10% of the max
 export const MAX_MYSTERY_TIER = 3; // deep cuts (tier 4) are never the mystery player
 export const MIN_TEAMMATES = 15; // anchors need this many notable (tier <= 3) teammates
 const MIN_MODE_ANCHORS = 3; // fewer than this and an era mode is shown as unavailable
-export const COMPLETE_BONUS_PER_LIFE = 1000; // bonus for naming every notable teammate
+export const COMPLETE_BONUS_PER_LIFE = 1000; // bonus for finishing a game with lives left
 
 export function normalize(s: string): string {
   return String(s)
@@ -93,6 +135,16 @@ export function stageFor(level: number): Stage {
   return s;
 }
 
+/**
+ * The most a game reaching `level` can score (every answer instant, full combo, completion bonus).
+ * The server rejects leaderboard entries above it.
+ */
+export function maxPossibleScore(level: number, mult: number, lives = MAX_LIVES): number {
+  let total = 0;
+  for (let l = 1; l <= level; l++) total += Math.round((LEVEL_MAX_BASE + LEVEL_MAX_STEP * (l - 1)) * mult) * MAX_COMBO;
+  return total + Math.round(lives * COMPLETE_BONUS_PER_LIFE * mult);
+}
+
 export const careerMid = (p: Player) => Math.round((p.stints[0].from + p.stints[p.stints.length - 1].to) / 2);
 const careerSpan = (p: Player): [number, number] => [p.stints[0].from, p.stints[p.stints.length - 1].to];
 
@@ -100,7 +152,8 @@ interface Link { team: string; year: number }
 interface SearchEntry { player: Player; alias: string | null; norm: string; words: string[]; label: string }
 export interface SportIndex {
   rosters: Map<string, number[]>;
-  teammates: Map<number, Link[]>[];
+  /** Teammates of a player with the seasons they shared (computed on first use, then cached). */
+  teammates: (id: number) => Map<number, Link[]>;
   byName: Map<string, Player[]>;
   search: SearchEntry[];
 }
@@ -122,20 +175,24 @@ export function buildIndex(sport: Sport): SportIndex {
       }
     }
   }
-  const teammates = sport.players.map(() => new Map<number, Link[]>());
-  for (const [key, ids] of rosters) {
-    const sep = key.lastIndexOf(':');
-    const team = key.slice(0, sep);
-    const year = Number(key.slice(sep + 1));
-    for (const a of ids)
-      for (const b of ids) {
-        if (a === b) continue;
-        const m = teammates[a];
-        let links = m.get(b);
-        if (!links) m.set(b, (links = []));
-        links.push({ team, year });
-      }
-  }
+  // Lazy: NFL rosters are big (50+ a season), so a full teammate graph would hold millions of links.
+  const tmCache = new Map<number, Map<number, Link[]>>();
+  const teammates = (id: number) => {
+    let m = tmCache.get(id);
+    if (m) return m;
+    m = new Map<number, Link[]>();
+    const p = sport.players[id];
+    for (const st of p.stints)
+      for (let year = st.from; year <= st.to; year++)
+        for (const b of rosters.get(`${st.team}:${year}`) || []) {
+          if (b === id) continue;
+          let links = m.get(b);
+          if (!links) m.set(b, (links = []));
+          if (!links.some((l) => l.team === st.team && l.year === year)) links.push({ team: st.team, year });
+        }
+    tmCache.set(id, m);
+    return m;
+  };
   const byName = new Map<string, Player[]>();
   const search: SearchEntry[] = [];
   for (const p of sport.players) {
@@ -191,15 +248,6 @@ function weightedPick<T>(items: T[], weightFn: (x: T) => number, rng: () => numb
   return items[items.length - 1];
 }
 
-function shuffle<T>(arr: T[], rng: () => number): T[] {
-  const a = arr.slice();
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
-
 export interface Level {
   level: number;
   stage: Stage;
@@ -211,8 +259,10 @@ export interface Level {
   timeLeft: number;
   showYears: boolean;
   showPos: boolean;
-  showInitials: boolean;
-  hintsUsed: number;
+  /** Hardcore: team names only (no codes, years, position). */
+  namesOnly: boolean;
+  /** Unlimited: this level starts with a new anchor (the previous one ran out of teammates). */
+  newAnchor: boolean;
   wrong: Player[];
   resolved: boolean;
 }
@@ -224,14 +274,12 @@ export interface ChainEntry {
   link?: Player;
 }
 
-export type Hint = 'pos' | 'years' | 'initials';
 
 export interface Points {
   points: number;
   max: number;
   speed: number;
   comboMult: number;
-  hintMult: number;
   tier: SpeedTier;
 }
 
@@ -258,6 +306,15 @@ export interface Suggestion {
 export interface GameOptions {
   rng?: () => number;
   mode?: string;
+  /** Lives at the start (default 3). */
+  lives?: number;
+  /** Multiplies every stage's clock (custom games: 1.5 relaxed, 0.6 blitz). */
+  timeScale?: number;
+  /** Custom games: only these players (ids) can be mystery players. Any tier is allowed. */
+  pool?: number[];
+  /** Levels in a game (default GAME_LENGTH); null = no limit (unlimited, or a custom game's whole pool). */
+  length?: number | null;
+  difficulty?: Difficulty;
 }
 
 export class Game {
@@ -265,6 +322,13 @@ export class Game {
   readonly rng: () => number;
   readonly mode: Mode;
   readonly index: SportIndex;
+  readonly startLives: number;
+  readonly timeScale: number;
+  readonly pool: Set<number> | null;
+  readonly length: number | null;
+  readonly difficulty: Difficulty;
+  /** Points multiplier: era x difficulty. */
+  readonly mult: number;
 
   level = 0;
   score = 0;
@@ -272,7 +336,8 @@ export class Game {
   streak = 0;
   bestStreak = 0;
   anchor!: Player;
-  totalLevels = 0; // notable teammates the anchor has
+  totalLevels = 0; // levels this game will have (unlimited: grows when a new anchor takes over)
+  anchors: Player[] = []; // every anchor this game (unlimited can have several)
   completed = false;
   chain: ChainEntry[] = [];
   used = new Set<number>();
@@ -282,14 +347,26 @@ export class Game {
   constructor(sport: Sport, opts: GameOptions = {}) {
     this.sport = sport;
     this.rng = opts.rng || Math.random;
-    this.mode = MODES.find((m) => m.id === opts.mode) || MODES[0];
+    this.mode = findMode(opts.mode) || MODES[0];
     this.index = buildIndex(sport);
+    this.startLives = Math.max(1, Math.min(MAX_LIVES, Math.round(opts.lives ?? LIVES)));
+    this.lives = this.startLives;
+    this.timeScale = Math.max(0.3, Math.min(3, opts.timeScale ?? 1));
+    this.pool = opts.pool?.length ? new Set(opts.pool) : null;
+    this.length = opts.length === undefined ? GAME_LENGTH : opts.length;
+    this.difficulty = isDifficulty(opts.difficulty) ? opts.difficulty : 'default';
+    this.mult = this.mode.mult * DIFFICULTIES[this.difficulty].mult;
+  }
+
+  /** Unlimited: no level cap and no custom pool, so it only ends when the lives run out. */
+  get unlimited(): boolean {
+    return this.length === null && !this.pool;
   }
 
   private reset() {
     this.level = 0;
     this.score = 0;
-    this.lives = LIVES;
+    this.lives = this.startLives;
     this.streak = 0;
     this.bestStreak = 0;
     this.totalLevels = 0;
@@ -301,12 +378,19 @@ export class Game {
   }
 
   teammatesOf(id: number): Map<number, Link[]> {
-    return this.index.teammates[id];
+    return this.index.teammates(id);
   }
 
   /** Teammates eligible to be a mystery player. */
   notableTeammates(id: number): Player[] {
     return [...this.teammatesOf(id).keys()].map((i) => this.sport.players[i]).filter((p) => p.tier <= MAX_MYSTERY_TIER);
+  }
+
+  /** Who can be a mystery player this game: the custom pool, or the anchor's notable teammates. */
+  mysteryPool(): Player[] {
+    if (!this.pool) return this.notableTeammates(this.anchor.id);
+    const tm = this.teammatesOf(this.anchor.id);
+    return [...this.pool].filter((id) => tm.has(id)).map((i) => this.sport.players[i]);
   }
 
   /** Minimum notable teammates for an anchor (small hand-made datasets can lower it). */
@@ -337,23 +421,51 @@ export class Game {
       anchor = anchors[Math.floor(this.rng() * anchors.length)];
     }
     this.anchor = anchor;
-    this.totalLevels = this.notableTeammates(anchor.id).length;
+    this.anchors = [anchor];
+    const n = this.mysteryPool().length;
+    this.totalLevels = this.length ? Math.min(this.length, n) : n;
     this.used.add(anchor.id);
     this.chain.push({ player: anchor, result: 'anchor', points: 0 });
     return anchor;
   }
 
-  /** Hide the next teammate of the anchor. Returns the level, or null when the roster is exhausted. */
+  /** Unlimited: hand over to a new anchor from the same era who still has unseen teammates. */
+  private switchAnchor(): boolean {
+    const was = new Set(this.anchors.map((a) => a.id));
+    let options = this.anchorsFor().filter((p) => !was.has(p.id) && !this.used.has(p.id));
+    if (!options.length) options = this.sport.players.filter((p) => !was.has(p.id) && !this.used.has(p.id) && this.notableTeammates(p.id).length >= this.minTeammates());
+    // Prefer someone with plenty of teammates still unseen.
+    const fresh = options.filter((p) => this.notableTeammates(p.id).filter((t) => !this.used.has(t.id)).length >= this.minTeammates());
+    const list = fresh.length ? fresh : options.filter((p) => this.notableTeammates(p.id).some((t) => !this.used.has(t.id)));
+    if (!list.length) return false;
+    const next = list[Math.floor(this.rng() * list.length)];
+    this.anchor = next;
+    this.anchors.push(next);
+    this.used.add(next.id);
+    this.chain.push({ player: next, result: 'anchor', points: 0 });
+    this.totalLevels = this.level + this.mysteryPool().filter((p) => !this.used.has(p.id)).length;
+    return true;
+  }
+
+  private finish() {
+    this.completed = true;
+    this.over = true;
+    this.current = null;
+    this.score += Math.round(this.lives * COMPLETE_BONUS_PER_LIFE * this.mult);
+    return null;
+  }
+
+  /** Hide the next teammate of the anchor. Returns the level, or null when the game is complete. */
   nextLevel(): Level | null {
-    const from = this.anchor;
-    const pool = this.notableTeammates(from.id).filter((p) => !this.used.has(p.id));
-    if (!pool.length) {
-      this.completed = true;
-      this.over = true;
-      this.current = null;
-      this.score += Math.round(this.lives * COMPLETE_BONUS_PER_LIFE * this.mode.mult);
-      return null;
+    if (this.length && this.level >= this.totalLevels) return this.finish();
+    let pool = this.mysteryPool().filter((p) => !this.used.has(p.id));
+    let newAnchor = false;
+    if (!pool.length && this.unlimited && this.switchAnchor()) {
+      pool = this.mysteryPool().filter((p) => !this.used.has(p.id));
+      newAnchor = true;
     }
+    if (!pool.length) return this.finish();
+    const from = this.anchor;
 
     this.level += 1;
     const stage = stageFor(this.level);
@@ -370,62 +482,32 @@ export class Game {
     );
     this.used.add(target.id);
 
-    const stints = stage.ordered ? target.stints.slice() : shuffle(target.stints, this.rng);
+    const hardcore = this.difficulty === 'hardcore';
     this.current = {
       level: this.level,
       stage,
       target,
       link: from,
       shared: sharedSpans(this.teammatesOf(from.id).get(target.id) || []),
-      stints,
-      timeLimit: stage.time,
-      timeLeft: stage.time,
-      showYears: stage.years,
-      showPos: stage.pos,
-      showInitials: false,
-      hintsUsed: 0,
+      stints: target.stints.slice(),
+      timeLimit: Math.round(stage.time * this.timeScale),
+      timeLeft: Math.round(stage.time * this.timeScale),
+      showYears: !hardcore,
+      showPos: !hardcore,
+      namesOnly: hardcore,
+      newAnchor,
       wrong: [],
       resolved: false,
     };
     return this.current;
   }
 
-  /** Hints the UI may offer for the current level. */
-  availableHints(): Hint[] {
-    const c = this.current;
-    if (!c || c.resolved) return [];
-    const h: Hint[] = [];
-    if (!c.showPos) h.push('pos');
-    if (!c.showYears) h.push('years');
-    if (!c.showInitials) h.push('initials');
-    return h;
-  }
-
-  useHint(kind: Hint): boolean {
-    const c = this.current;
-    if (!c || !this.availableHints().includes(kind)) return false;
-    if (kind === 'pos') c.showPos = true;
-    if (kind === 'years') c.showYears = true;
-    if (kind === 'initials') c.showInitials = true;
-    c.hintsUsed += 1;
-    return true;
-  }
-
-  initials(p: Player): string {
-    return p.name
-      .split(/[\s-]+/)
-      .filter((w) => /^\p{L}/u.test(w) && !/^(Jr|Sr|II|III|IV)\.?$/.test(w))
-      .map((w) => w[0].toUpperCase() + '.')
-      .join(' ');
-  }
-
   /** What the player can currently see — used to accept look-alike answers. */
   clueSignature(p: Player): string {
     const c = this.current!;
-    const parts = p.stints.map((s) => (c.showYears ? `${s.team}:${s.from}-${s.to}` : s.team));
-    if (!c.stage.ordered) parts.sort();
+    // Hardcore shows names only, so two codes with the same name (e.g. two "Dallas Texans") look alike.
+    const parts = p.stints.map((s) => (c.namesOnly ? this.sport.teamName(s.team) : c.showYears ? `${s.team}:${s.from}-${s.to}` : s.team));
     if (c.showPos) parts.push('pos=' + p.pos);
-    if (c.showInitials) parts.push('ini=' + this.initials(p));
     return parts.join('|');
   }
 
@@ -466,14 +548,13 @@ export class Game {
     return LEVEL_MAX_BASE + LEVEL_MAX_STEP * (level - 1);
   }
 
-  /** Points drain linearly from the level max down to a floor. Era mode and combo multiply; hints cut it. */
+  /** Points drain linearly from the level max down to a floor. Era mode, difficulty and combo multiply. */
   pointsFor(c: Level): Points {
-    const max = Math.round(this.levelMax(c.level) * this.mode.mult);
+    const max = Math.round(this.levelMax(c.level) * this.mult);
     const speed = Math.max(0, c.timeLeft) / c.timeLimit; // 1 = instant, 0 = buzzer
     const raw = max * (POINTS_FLOOR + (1 - POINTS_FLOOR) * speed);
     const comboMult = 1 + Math.min(this.streak, 10) * 0.1;
-    const hintMult = Math.max(0.25, 1 - HINT_COST * c.hintsUsed);
-    return { points: Math.round(raw * comboMult * hintMult), max, speed, comboMult, hintMult, tier: this.speedTierFor(speed) };
+    return { points: Math.round(raw * comboMult), max, speed, comboMult, tier: this.speedTierFor(speed) };
   }
 
   speedTiers(): SpeedTier[] {

@@ -1,6 +1,6 @@
 # 9. Leaderboard behind an async interface, local storage first
 
-- Status: Accepted
+- Status: Accepted — the online implementation is in [ADR 16](0016-server-and-database.md)
 - Date: 2026-12-01
 
 ## Context

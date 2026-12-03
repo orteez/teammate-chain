@@ -16,7 +16,7 @@ That stopped scaling:
 - **Vite** for the dev server and production build (`dist/`, relative `base: './'` so it deploys anywhere).
 - **ES modules** replace `window.PG`. Layout: `src/core` (engine, flags, leaderboard — no DOM), `src/sports`,
   `src/audio`, `src/themes`, `src/ui` (split into boot / start screen / play flow / rendering / animation / mobile).
-- **Lazy sport data**: `src/sports/index.ts` is a catalog of `import()` loaders; each sport is its own chunk.
+- **Lazy sport data**: `src/sports/index.ts` is a catalog of `import()` loaders; each sport is its own chunk. *(Since ADR 21 the data comes from the API instead; only each sport's config is a chunk.)*
   The sport picker shows a short blurb instead of player counts so it doesn't need every sport's data.
 - **No UI framework.** The UI is a few screens plus hand-tuned animation; a framework adds weight without simplifying
   that. Revisit (Preact) if menus/settings/profiles multiply.

@@ -2,11 +2,20 @@
 #
 # See https://docs.fly.io/reference/configuration for information about how to use this file.
 #
+# The SQLite database lives on the "data" volume, so run exactly one machine:
+#   fly volumes create data --size 1 --region iad
+#   fly scale count 1
+# To move to Postgres, attach a database (`fly postgres attach …` sets DATABASE_URL) — see ADR 16.
 
 app = 'teammate-chain'
 primary_region = 'iad'
 
 [build]
+
+[mounts]
+  source = 'data'
+  destination = '/data'
+
 [http_service]
   internal_port = 8080
   force_https = true
@@ -14,6 +23,13 @@ primary_region = 'iad'
   auto_start_machines = true
   min_machines_running = 0
   processes = ['app']
+
+  [[http_service.checks]]
+    grace_period = '10s'
+    interval = '30s'
+    method = 'GET'
+    path = '/api/health'
+    timeout = '5s'
 
 [[vm]]
   memory = '256mb'
