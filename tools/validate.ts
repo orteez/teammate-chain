@@ -41,7 +41,11 @@ for (const meta of CATALOG) {
   }
   const shared = [...idx.byName.values()].filter((a) => a.length > 1).length;
   console.log(`  ${shared} names shared by more than one player (disambiguated by years in autocomplete)`);
-  const lonely = sport.players.filter((p) => idx.teammates(p.id).size === 0);
+  // From the rosters, not idx.teammates(): that caches every player's teammate map (gigabytes for the NFL).
+  const lonely = sport.players.filter((p) => p.stints.every((st) => {
+    for (let y = st.from; y <= st.to; y++) if ((idx.rosters.get(`${st.team}:${y}`)?.length ?? 0) > 1) return false;
+    return true;
+  }));
   if (lonely.length) console.log(`  note: ${lonely.length} players with no teammates in data (e.g. ${lonely.slice(0, 3).map((p) => p.name).join(', ')})`);
 
   for (const mode of MODES) {
