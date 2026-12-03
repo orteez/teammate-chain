@@ -17,7 +17,7 @@ import { chromium, type Browser, type Page } from 'playwright-core';
 import { preview } from 'vite';
 
 declare global {
-  interface Window { __pg: () => any; __sound: any; __setKeyboard: (px: number) => void }
+  interface Window { __pg: () => any; __sport: () => any; __sound: any; __setKeyboard: (px: number) => void }
 }
 type TestPage = Page & { errors: string[] };
 
@@ -26,6 +26,8 @@ const OUT = path.join(ROOT, 'test-results');
 fs.mkdirSync(OUT, { recursive: true });
 if (!fs.existsSync(path.join(ROOT, 'dist', 'index.html'))) throw new Error('dist/ missing — run `npm run build` first');
 
+// The preview server runs the API too (vite.config.ts): give the tests a fresh in-memory database.
+process.env.DATABASE_URL = 'sqlite::memory:';
 const server = await preview({ root: ROOT, preview: { port: 4174, strictPort: false }, logLevel: 'silent' });
 const BASE = server.resolvedUrls!.local[0];
 const URL = BASE + 'index.html?debug';
@@ -41,12 +43,13 @@ async function launch(): Promise<Browser> {
 }
 
 // ---------- helpers ----------
-async function openPage(browser: Browser, { reducedMotion = 'no-preference' as 'reduce' | 'no-preference', query = '' } = {}): Promise<TestPage> {
+async function openPage(browser: Browser, { reducedMotion = 'no-preference' as 'reduce' | 'no-preference', query = '', offline = false } = {}): Promise<TestPage> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion });
   const page = (await ctx.newPage()) as TestPage;
   page.errors = [];
+  if (offline) await page.route('**/api/**', (r) => r.abort()); // like a static host with no server
   page.on('pageerror', (e) => page.errors.push(e.message));
-  page.on('console', (m) => m.type() === 'error' && !m.text().startsWith('Failed to load resource') && page.errors.push(m.text()));
+  page.on('console', (m) => m.type() === 'error' && !m.text().startsWith('Failed to load resource') && !(offline && /api/.test(m.text())) && page.errors.push(m.text()));
   page.on('response', (r) => r.status() >= 400 && page.errors.push(`HTTP ${r.status()} ${r.url()}`));
   await page.goto(URL + query);
   await page.waitForSelector('body.ready'); // boot loads the first sport's data
@@ -177,9 +180,10 @@ const scenarios: Record<string, (browser: Browser) => Promise<TestPage>> = {
     return page;
   },
 
-  async 'NBA: stage ramp to Hall of Fame'(browser: Browser) {
+  async 'NBA: unlimited — stage ramp to Hall of Fame, then a new anchor takes over'(browser: Browser) {
     const page = await openPage(browser);
     await selectSport(page, 'NBA');
+    await page.click('#length-picker button:has-text("Unlimited")');
     await start(page);
     for (let i = 0; i < 13; i++) {
       assert.ok(await playable(page));
@@ -190,6 +194,85 @@ const scenarios: Record<string, (browser: Browser) => Promise<TestPage>> = {
     assert.equal(await g(page, () => document.getElementById('hud-stage').textContent), 'Hall of Fame');
     assert.equal(await g(page, () => window.__pg().streak), 13);
     await shot(page, 'nba-hof');
+    // Run the anchor out of teammates: the game keeps going with a new one.
+    const first = await g(page, () => window.__pg().anchor.name);
+    await answerCorrect(page);
+    await g(page, () => { const x = window.__pg(); x.mysteryPool().forEach((p) => x.used.add(p.id)); });
+    await skipReveal(page);
+    assert.ok(await playable(page, 20000));
+    const next = await g(page, () => window.__pg().anchor.name);
+    assert.notEqual(next, first);
+    assert.equal(await g(page, () => window.__pg().current.link.name), next);
+    assert.equal(await g(page, () => window.__pg().anchors.length), 2);
+    assert.match(await g(page, () => document.getElementById('link-line').textContent), new RegExp(next));
+    return page;
+  },
+
+  async 'NBA: 6-player game, default clues, board shows points + correct'(browser: Browser) {
+    const page = await openPage(browser);
+    await selectSport(page, 'NBA');
+    assert.ok(await page.isVisible('#length-picker button.on:has-text("6 players")'), '6 players is the default');
+    assert.ok(await page.isVisible('#clue-picker button.on:has-text("Default")'), 'default clues are the default');
+    assert.equal(await page.locator('[data-hint]').count(), 0, 'no hints (and never initials)');
+    await start(page);
+    let n = 0;
+    while (await playable(page)) {
+      n++;
+      // Default: every level shows years and position, in career order, and never initials.
+      const card = await g(page, () => ({
+        name: document.getElementById('mystery-name').textContent,
+        meta: document.getElementById('mystery-meta').textContent,
+        years: document.querySelectorAll('#teams .team .yrs').length,
+        chips: document.querySelectorAll('#teams .team').length,
+        abbrs: [...document.querySelectorAll('#teams .abbr')].map((e) => e.textContent),
+        order: window.__pg().current.target.stints.map((s) => s.team),
+        pos: window.__sport().positions?.[window.__pg().current.target.pos] || window.__pg().current.target.pos,
+      }));
+      assert.equal(card.name, '???');
+      assert.equal(card.years, card.chips, `level ${n}: years on every team`);
+      assert.deepEqual(card.abbrs, card.order, `level ${n}: career order`);
+      if (card.pos) assert.ok(card.meta.includes(card.pos), `level ${n}: position shown`);
+      assert.equal(await g(page, () => document.getElementById('hud-stage').textContent), 'of 6');
+      await answerCorrect(page);
+      await skipReveal(page);
+    }
+    assert.equal(n, 6);
+    await page.waitForSelector('#screen-over.active');
+    assert.equal(await g(page, () => document.getElementById('over-title').textContent), 'PERFECT GAME');
+    await page.waitForSelector('#submit-score.show', { timeout: 8000 });
+    await page.fill('#player-name', 'SixPack');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => /SixPack/.test(document.getElementById('over-board').textContent));
+    const row = await g(page, () => [...document.querySelectorAll('#over-board tr')].find((r) => r.textContent.includes('SixPack')).textContent.replace(/\s+/g, ' '));
+    assert.match(row, /6 ✓/);
+    assert.match(await g(page, () => document.getElementById('over-board').textContent), /Points/);
+    return page;
+  },
+
+  async 'NBA: hardcore shows team names only, in order'(browser: Browser) {
+    const page = await openPage(browser);
+    await selectSport(page, 'NBA');
+    await page.click('#clue-picker button:has-text("Hardcore")');
+    await page.waitForFunction(() => /Hardcore/.test(document.querySelector('#start-board h4')?.textContent || ''));
+    await start(page);
+    for (let i = 0; i < 2; i++) {
+      assert.ok(await playable(page));
+      const card = await g(page, () => ({
+        meta: document.getElementById('mystery-meta').textContent,
+        abbrs: document.querySelectorAll('#teams .abbr').length,
+        years: document.querySelectorAll('#teams .yrs').length,
+        outlined: document.querySelectorAll('#teams .team.shared').length,
+        names: [...document.querySelectorAll('#teams .tname')].map((e) => e.textContent),
+        expected: window.__pg().current.target.stints.map((s) => window.__sport().teamName(s.team)),
+      }));
+      assert.equal(card.meta, '', 'no position / stint count');
+      assert.equal(card.abbrs + card.years + card.outlined, 0, 'no codes, years or outline');
+      assert.deepEqual(card.names, card.expected, 'team names in career order');
+      await answerCorrect(page);
+      await skipReveal(page);
+    }
+    assert.equal(await g(page, () => window.__pg().mult), 1.5);
+    await shot(page, 'nba-hardcore');
     return page;
   },
 
@@ -212,7 +295,7 @@ const scenarios: Record<string, (browser: Browser) => Promise<TestPage>> = {
     assert.equal(await g(page, () => [...document.body.classList].find((c) => c.startsWith('theme-'))), 'theme-football');
     assert.ok(await g(page, () => !!document.querySelector('.fb-field') && !document.querySelector('.bb-floor')));
     assert.match(await g(page, () => document.getElementById('btn-start').textContent), /KICKOFF/);
-    assert.ok(await g(page, () => [...document.querySelectorAll<HTMLButtonElement>('.mode')].find((b) => b.textContent.includes('Vintage')).disabled), 'empty eras disabled');
+    assert.ok(await g(page, () => [...document.querySelectorAll<HTMLButtonElement>('.mode')].every((b) => !b.disabled)), 'every era is playable with the full dataset');
     await start(page);
     assert.ok(await playable(page));
     await answerWrong(page);
@@ -228,19 +311,63 @@ const scenarios: Record<string, (browser: Browser) => Promise<TestPage>> = {
     return page;
   },
 
-  async 'MLB: vocabulary and a full run to roster complete'(browser: Browser) {
+  async 'MLB: make a custom game, share it, play it to roster complete'(browser: Browser) {
     const page = await openPage(browser);
     await selectSport(page, 'MLB');
     assert.match(await g(page, () => document.getElementById('btn-start').textContent), /PLAY BALL/);
     assert.equal(await g(page, () => [...document.body.classList].find((c) => c.startsWith('theme-'))), 'theme-baseball');
+    // Create: pick Derek Jeter, then exactly four teammates, one life, relaxed clock.
+    await page.click('#btn-create');
+    await page.waitForSelector('#screen-create.active');
+    await page.fill('#create-anchor', 'Derek Jet');
+    await page.click('#create-suggest li:has-text("Derek Jeter")');
+    await page.waitForSelector('#create-anchor-card:not([hidden]) .team');
+    await page.click('[data-select="none"]');
+    assert.ok(await page.isDisabled('#create-submit'), 'needs at least 3 teammates');
+    await page.fill('#create-filter', 'Rivera');
+    await page.check('#create-pool input >> nth=0');
+    await page.fill('#create-filter', '');
+    for (let i = 0; i < 3; i++) await page.check(`#create-pool input:not(:checked) >> nth=0`);
+    assert.match(await g(page, () => document.getElementById('create-count').textContent), /^4 picked/);
+    await page.click('#create-lives button:has-text("1 life")');
+    await page.click('#create-clock button:has-text("Relaxed")');
+    await page.fill('#create-title', 'Core Four & friends');
+    await page.fill('#create-creator', 'Tester');
+    await page.click('#create-submit');
+    await page.waitForSelector('#create-done:not([hidden])');
+    const link = await page.inputValue('#create-link');
+    assert.match(link, /\?g=[a-z0-9]{8}$/);
+    await shot(page, 'create-done');
+    await page.click('#create-play');
+    await page.waitForSelector('#custom-banner:not([hidden])');
+    assert.match(await g(page, () => document.getElementById('custom-banner').textContent), /Core Four & friends.*by Tester.*Derek Jeter.*4 players.*1 life.*Relaxed/s);
+    assert.ok(await page.isHidden('#daily-card') && await page.isHidden('#mode-picker'), 'custom games hide daily + eras');
     await start(page);
+    assert.ok(await playable(page));
+    assert.equal(await g(page, () => window.__pg().current.timeLimit), 45, 'relaxed clock = 1.5 × 30s');
+    assert.equal(await g(page, () => window.__pg().lives), 1);
     let n = 0;
-    while ((await playable(page)) && n++ < 40) {
+    while ((await playable(page)) && n++ < 10) {
       await answerCorrect(page);
       await skipReveal(page);
     }
     await page.waitForSelector('#screen-over.active');
-    assert.equal(await g(page, () => document.getElementById('over-title').textContent), 'ROSTER COMPLETE');
+    assert.equal(await g(page, () => document.getElementById('over-title').textContent), 'PERFECT GAME');
+    assert.equal(n, 4);
+    await page.waitForSelector('#submit-score.show', { timeout: 8000 });
+    await page.fill('#player-name', 'Finisher');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => /Finisher/.test(document.getElementById('over-board').textContent));
+    // Someone opening the shared link sees the game and its leaderboard.
+    const friend = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await friend.goto(link);
+    await friend.waitForSelector('body.ready');
+    await friend.waitForFunction(() => /Finisher/.test(document.getElementById('start-board').textContent));
+    assert.match(await friend.evaluate(() => document.getElementById('custom-banner').textContent), /Core Four & friends.*played 1×/s);
+    await friend.click('#leave-custom');
+    assert.ok(!(await friend.evaluate(() => location.search.includes('g='))), 'leaving drops ?g=');
+    assert.ok(await friend.isVisible('#daily-card'));
+    await friend.context().close();
     // The full name list makes this the longest end screen: the exits must still be on screen and tappable.
     // Small phone (iPhone SE), scrolled to the top: the end screen always overflows this.
     await page.setViewportSize({ width: 375, height: 667 });
@@ -374,8 +501,71 @@ const scenarios: Record<string, (browser: Browser) => Promise<TestPage>> = {
     await page.keyboard.press('Enter');
     await page.waitForTimeout(200);
     assert.match(await g(page, () => document.getElementById('over-board').textContent), /HonestBot🤖/);
-    const stored = await g(page, () => Object.entries(localStorage).filter(([k]) => k.startsWith('pg:lb:')).map(([, v]) => JSON.parse(v)).flat());
-    assert.equal(stored.find((e) => e.name === 'HonestBot')?.agent, true);
+    const stored = await g(page, () => fetch('api/boards/nba:modern:classic:default/scores?limit=50').then((r) => r.json()));
+    assert.equal(stored.entries.find((e) => e.name === 'HonestBot')?.agent, true);
+    return page;
+  },
+
+  async 'Daily: same game for everyone, one shot, shared board'(browser: Browser) {
+    const page = await openPage(browser);
+    await selectSport(page, 'NFL');
+    await page.click('#btn-daily');
+    assert.ok(await playable(page));
+    const anchor = await g(page, () => window.__pg().anchor.name);
+    const first = await g(page, () => window.__pg().current.target.name);
+    await answerCorrect(page);
+    await skipReveal(page);
+    for (let i = 0; i < 3; i++) {
+      if (!(await playable(page))) break;
+      await page.click('#btn-skip');
+      await skipReveal(page);
+    }
+    await page.waitForSelector('#screen-over.active');
+    assert.equal(await g(page, () => document.getElementById('over-title').textContent), 'DAILY FINAL');
+    assert.ok(await page.isHidden('#btn-again'), 'no replays of the daily');
+    await page.waitForSelector('#submit-score.show', { timeout: 8000 });
+    await page.fill('#player-name', 'Early Bird');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => /#1 of 1/.test(document.getElementById('share-note').textContent));
+    await page.click('#btn-share');
+    await page.waitForFunction(() => document.getElementById('share-note').textContent.length > 0);
+    await page.click('#btn-menu');
+    assert.ok(await page.isHidden('#btn-daily'), 'played today: no second try');
+    assert.match(await g(page, () => document.getElementById('daily-card').textContent), /Today: .*pts · \d\/6 · #1 of 1/);
+    await page.reload();
+    await page.waitForSelector('body.ready');
+    assert.ok(await page.isHidden('#btn-daily'), 'still locked after a reload');
+    // A different player gets the same anchor and the same first mystery player, and sees the score.
+    const other = await openPage(browser);
+    await selectSport(other, 'NFL');
+    await other.waitForFunction(() => /Early Bird/.test(document.getElementById('daily-board').textContent));
+    await other.click('#btn-daily');
+    assert.ok(await playable(other));
+    assert.equal(await g(other, () => window.__pg().anchor.name), anchor);
+    assert.equal(await g(other, () => window.__pg().current.target.name), first);
+    await other.context().close();
+    return page;
+  },
+
+  async 'No server (static host): local scores, no custom games'(browser: Browser) {
+    const page = await openPage(browser, { offline: true });
+    assert.ok(await page.isHidden('#btn-create'), 'custom games need the server');
+    assert.match(await g(page, () => document.getElementById('start-board').textContent), /this device/);
+    await start(page);
+    assert.ok(await playable(page));
+    await answerCorrect(page);
+    await skipReveal(page);
+    for (let i = 0; i < 3; i++) {
+      assert.ok(await playable(page));
+      await page.click('#btn-skip');
+      await skipReveal(page);
+    }
+    await page.waitForSelector('#submit-score.show', { timeout: 8000 });
+    await page.fill('#player-name', 'Offline');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => /Offline/.test(document.getElementById('over-board').textContent));
+    const stored = await g(page, () => Object.keys(localStorage).filter((k) => k.startsWith('pg:lb:')));
+    assert.deepEqual(stored, ['pg:lb:nba:modern:classic:default']);
     return page;
   },
 

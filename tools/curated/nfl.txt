@@ -1,0 +1,75 @@
+# Hand-picked fame floors and nicknames applied by tools/build-nfl.ts (from the original starter set).
+# Format: Full Name|max tier (1 icon, 2 star, 3 rotation)|alias;alias
+Tom Brady|1|TB12
+Rob Gronkowski|1|Gronk
+Julian Edelman|2|
+Randy Moss|1|
+Wes Welker|2|
+Danny Amendola|3|
+Antonio Brown|1|AB
+Mike Evans|1|
+Chris Godwin|2|
+Leonard Fournette|3|
+Jimmy Garoppolo|3|
+Darrelle Revis|1|
+Richard Sherman|1|
+Julio Jones|1|
+Le'Veon Bell|2|
+Cam Newton|1|
+Peyton Manning|1|
+Reggie Wayne|1|
+Marvin Harrison|1|
+Edgerrin James|2|Edge
+Dwight Freeney|2|
+Demaryius Thomas|2|
+Emmanuel Sanders|3|
+Von Miller|1|
+Aaron Donald|1|
+Matthew Stafford|1|
+Cooper Kupp|2|
+Odell Beckham Jr.|2|OBJ
+Calvin Johnson|1|Megatron
+Jared Goff|2|
+Amon-Ra St. Brown|2|
+Patrick Mahomes|1|
+Travis Kelce|1|
+Tyreek Hill|1|Cheetah
+Alex Smith|2|
+Jamaal Charles|2|
+JuJu Smith-Schuster|3|
+Frank Gore|2|
+Christian McCaffrey|1|CMC
+George Kittle|1|
+Deebo Samuel|2|
+Aaron Rodgers|1|
+Davante Adams|1|
+Jordy Nelson|2|
+Brett Favre|1|
+Clay Matthews|2|
+Derek Carr|2|
+Josh Jacobs|2|
+Marshawn Lynch|1|Beast Mode
+Russell Wilson|1|
+DK Metcalf|2|
+Tyler Lockett|3|
+Josh Allen|1|
+Stefon Diggs|1|
+Adam Thielen|2|
+Kirk Cousins|2|
+Justin Jefferson|1|JJ
+Jalen Hurts|1|
+A.J. Brown|1|AJ Brown
+Saquon Barkley|1|
+Eli Manning|1|
+Lamar Jackson|1|
+Derrick Henry|1|King Henry
+Ray Lewis|1|
+Ed Reed|1|
+Joe Flacco|2|
+Ben Roethlisberger|1|Big Ben
+Drew Brees|1|
+Michael Thomas|2|
+Joe Burrow|1|
+Ja'Marr Chase|1|
+Tee Higgins|2|
+Matt Ryan|1|Matty Ice

@@ -31,7 +31,11 @@ export function defineSport(def: SportDef): Sport {
   const { rawPlayers, ...rest } = def;
   return {
     seasonSpan: (from, to) => (from === to ? `${from}` : `${from}–${to}`),
-    teamName: (code) => def.teams[code]?.name ?? code,
+    teamName: (code, year) => {
+      const t = def.teams[code];
+      if (!t) return code;
+      return (year != null && t.names?.find(([a, b]) => year >= a && year <= b)?.[2]) || t.name;
+    },
     teamColors: (code) => def.teams[code]?.colors ?? ['#333', '#fff'],
     ...rest,
     players: rawPlayers.map(parsePlayer),

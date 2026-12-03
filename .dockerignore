@@ -1,4 +1,4 @@
-# Raw downloads — re-create with ./tools/fetch-nba.sh
+# Raw downloads — re-create with ./tools/fetch-*.sh
 data/raw/
 
 # Node tooling (tests)
@@ -17,3 +17,8 @@ dist/
 
 # Not needed in the build context
 .git/
+
+# Local databases and the server bundle
+data/*.db
+data/*.db-*
+dist-server/

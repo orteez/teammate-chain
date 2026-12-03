@@ -1,17 +1,19 @@
 /** Game flow (start → levels → reveal → game over), the clock loop, and answer input. */
 import { sound } from '../audio/sound';
-import { COMPLETE_BONUS_PER_LIFE, Game, stageFor, type GuessResult, type Hint } from '../core/engine';
+import { countPlay } from '../core/api';
+import { COMPLETE_BONUS_PER_LIFE, DIFFICULTIES, GAME_LENGTH, Game, seededRng, type GuessResult } from '../core/engine';
 import { LEADERBOARD_SIZE } from '../core/leaderboard';
+import { CLOCKS, playerKey } from '../core/shared';
 import type { MissReason, Player } from '../types';
 import { countUp, flipText } from './anim';
 import { $, esc, pick, restartAnim, sleep, store } from './dom';
 import { labels, sfx, shotCtx, tierColor } from './presentation';
 import {
-  buildShotClock, bumpScore, feedback, floatPoints, hideResult, overlay, renderChain, renderHints, renderHud,
+  buildShotClock, bumpScore, feedback, floatPoints, hideResult, overlay, renderChain, renderControls, renderHud,
   renderLevel, renderTeams, renderTimer, resetScore, setLivePoints, setShotClock, setViolation, show, showResult,
 } from './render';
-import { renderBoard, renderStart } from './start';
-import { boardId, game, sport, state } from './state';
+import { dailyRecord, leaveCustom, onDailyStart, renderBoard, renderStart } from './start';
+import { boardId, dailyKey, game, sport, state, type DailyRecord } from './state';
 
 let rafId = 0;
 let lastTs = 0;
@@ -59,18 +61,53 @@ function loop(ts: number) {
 }
 
 // ---------- flow ----------
+/** Build the game for what was picked: an era game, today's daily, or a custom game. Null = can't start. */
+function newGame(): { g: Game; anchor: ReturnType<Game['start']> } | null {
+  const play = state.play;
+  if (play.kind === 'daily') {
+    if (dailyRecord(play.day)?.started) return null; // one shot a day
+    // Same seed for everyone: same anchor, same order of mystery players.
+    const g = new Game(sport(), { mode: 'daily', rng: seededRng(`daily:${state.sportId}:${play.day}`), length: GAME_LENGTH, difficulty: 'default' });
+    const rec: DailyRecord = { started: true };
+    store.set(dailyKey(state.sportId, play.day), rec);
+    return { g, anchor: g.start() };
+  }
+  if (play.kind === 'custom') {
+    const c = play.game;
+    const byKey = new Map(sport().players.map((p) => [playerKey(p), p]));
+    const anchor = byKey.get(c.anchor);
+    const pool = c.pool.map((k) => byKey.get(k)?.id).filter((id): id is number => id != null);
+    if (!anchor || !pool.length) {
+      state.notice = "This custom game uses players that aren't in our data anymore.";
+      leaveCustom();
+      return null;
+    }
+    const g = new Game(sport(), { mode: 'custom', lives: c.lives, timeScale: (CLOCKS[c.clock] || CLOCKS.normal).scale, pool, length: null, difficulty: c.difficulty || 'default' });
+    countPlay(c.code);
+    return { g, anchor: g.start(anchor) };
+  }
+  const g = new Game(sport(), { mode: state.modeId, length: state.length === 'unlimited' ? null : GAME_LENGTH, difficulty: state.difficulty });
+  return { g, anchor: g.start() };
+}
+
 export async function startGame() {
   sound.unlock(); // still inside the click: iOS only allows audio to start from a user gesture
   state.isAgent = $<HTMLInputElement>('is-agent').checked; // read once per game
-  const g = (state.game = new Game(sport(), { mode: state.modeId }));
+  const made = newGame();
+  if (!made) {
+    if (state.play.kind === 'daily') state.play = { kind: 'era' };
+    return renderStart();
+  }
+  const { g, anchor } = made;
+  state.game = g;
+  state.gamePlay = state.play;
   resetScore();
-  const anchor = g.start();
   show('game');
   state.busy = true;
   buildShotClock();
   renderHud();
   renderChain();
-  renderHints();
+  renderControls();
   feedback(`Every level is someone who played with ${anchor.name}.`, 'info');
   $<HTMLInputElement>('guess').value = '';
   hideSuggestions();
@@ -82,10 +119,12 @@ export async function startGame() {
   advance();
 }
 
-async function renderAnchor(anchor: Player) {
+async function renderAnchor(anchor: Player, next = false) {
   hideResult();
-  $('link-line').innerHTML = `Your player — every level played with them`;
-  $('mystery-meta').textContent = [sport().positions?.[anchor.pos] || anchor.pos, `${game().totalLevels} notable teammates`].filter(Boolean).join(' · ');
+  const g = game();
+  $('link-line').innerHTML = next ? 'New player — the next levels played with them' : `Your player — every level played with them`;
+  const goal = g.unlimited ? `${g.mysteryPool().filter((p) => !g.used.has(p.id)).length} teammates to go` : `name ${g.totalLevels} teammates`;
+  $('mystery-meta').textContent = [sport().positions?.[anchor.pos] || anchor.pos, goal].filter(Boolean).join(' · ');
   renderTeams(anchor.stints, { showYears: true });
   setLivePoints('—');
   $('potential').innerHTML = '';
@@ -97,24 +136,35 @@ async function advance() {
   const c = game().nextLevel();
   if (!c) return endGame();
   lastWholeSecond = null;
+  if (c.newAnchor) {
+    // Unlimited: the last anchor ran out of teammates; introduce the next one before the level starts.
+    state.busy = true;
+    renderControls();
+    renderHud(); renderChain();
+    feedback(`${c.link.name}: every level now played with them.`, 'info');
+    sfx.stageUp();
+    await overlay(`NEW PLAYER<span class="sub">${esc(c.link.name)}</span>`, 1400);
+    await renderAnchor(c.link, true);
+    await sleep(1400);
+  }
   renderHud(); renderChain(); renderLevel(); renderTimer();
   feedback('');
   $<HTMLInputElement>('guess').value = '';
   hideSuggestions();
   if (c.stage.minLevel === c.level && c.level > 1) {
     state.busy = true;
-    renderHints();
+    renderControls();
     sfx.stageUp();
     await overlay(`${c.stage.name.toUpperCase()}<span class="sub">Level ${c.level} · ${c.stage.time}s clock</span>`, 1400);
   }
   state.busy = false;
-  renderHints();
+  renderControls();
   $('guess').focus();
 }
 
 async function onCorrect(res: Extract<GuessResult, { result: 'correct' }>) {
   state.busy = true;
-  renderHints();
+  renderControls();
   hideSuggestions();
   const c = game().current!;
   const color = tierColor(res.tier);
@@ -154,7 +204,7 @@ async function onMiss(reason: MissReason) {
   state.busy = true;
   const r = game().miss(reason);
   if (!r) return;
-  renderHints();
+  renderControls();
   hideSuggestions();
   // No shot gets off on a violation/turnover: freeze the clock, buzz, flash red.
   if (reason === 'timeout') { sfx.timeout(); setViolation(true); } else sfx.turnover();
@@ -177,33 +227,50 @@ async function endGame() {
   state.busy = true;
   show('over');
   sfx.gameOver();
-  const final = { score: g.score, level: Math.max(0, g.level), streak: g.bestStreak };
-  const top = await state.leaderboard.list(boardId(), 1);
-  const isBest = final.score > 0 && (!top.length || final.score > top[0].score);
-  $('over-title').textContent = g.completed ? 'ROSTER COMPLETE' : 'FINAL';
-  $('new-best').classList.remove('show');
   const correct = g.chain.filter((e) => e.result === 'correct').length;
+  const final = { score: g.score, level: Math.max(0, g.level), streak: g.bestStreak, correct };
+  const play = state.gamePlay;
+  const board = boardId(play);
+  // Fetch the current best in the background: everything on screen is filled in before any await.
+  const topP = state.leaderboard.list(board, 1).catch(() => []);
+  $('over-title').textContent = g.completed ? (correct === g.totalLevels ? 'PERFECT GAME' : 'GAME COMPLETE') : play.kind === 'daily' ? 'DAILY FINAL' : 'FINAL';
+  $('btn-again').hidden = play.kind === 'daily'; // one shot a day
+  const share = $('btn-share');
+  share.hidden = play.kind === 'era' || !state.online && play.kind === 'custom';
+  share.textContent = play.kind === 'daily' ? 'SHARE RESULT' : 'SHARE THIS GAME';
+  share.className = play.kind === 'daily' ? 'btn primary big' : 'btn ghost';
+  share.onclick = () => shareResult(g);
+  $('share-note').textContent = '';
+  if (play.kind === 'daily') {
+    store.set(dailyKey(state.sportId, play.day), { started: true, score: final.score, level: final.level, correct, grid: resultGrid(g) } satisfies DailyRecord);
+  }
+  $('new-best').classList.remove('show');
   $('final-stats').innerHTML = (
     [
+      [g.unlimited ? correct : `${correct}/${g.totalLevels}`, 'Correct'],
       [final.level, 'Level reached'],
-      [correct, 'Correct'],
       [final.streak, 'Best streak'],
-      [g.mode.name, stageFor(Math.max(1, final.level)).name],
+      [play.kind === 'era' ? g.mode.name : play.kind === 'daily' ? 'Daily' : 'Custom', `${g.unlimited ? 'Unlimited' : `${g.totalLevels} players`} · ${DIFFICULTIES[g.difficulty].name}`],
     ] as [string | number, string][]
   ).map(([v, l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('');
   $('final-chain').innerHTML = g.chain.map((e) => `<span class="chain-item ${e.result}">${esc(e.player.name)}${e.points ? ` +${e.points.toLocaleString()}` : ''}</span>`).join('');
+  const who = g.anchors.map((a) => esc(a.name)).join(', ');
   $('over-note').innerHTML = g.completed
-    ? `You named all ${g.totalLevels} of ${esc(g.anchor.name)}'s notable teammates. +${Math.round(g.lives * COMPLETE_BONUS_PER_LIFE * g.mode.mult).toLocaleString()} bonus for ${g.lives} ${g.lives > 1 ? 'lives' : 'life'} left.`
-    : `${esc(g.anchor.name)}'s teammates — you found ${correct} of ${g.totalLevels}`;
+    ? `You named ${correct} of ${g.totalLevels} of ${who}'s teammates. +${Math.round(g.lives * COMPLETE_BONUS_PER_LIFE * g.mult).toLocaleString()} bonus for ${g.lives} ${g.lives > 1 ? 'lives' : 'life'} left.`
+    : g.unlimited
+      ? `Unlimited run: ${correct} teammates named (${who})`
+      : `${who}'s teammates — you named ${correct} of ${g.totalLevels}`;
 
   const form = $<HTMLFormElement>('submit-score');
   form.classList.remove('show');
-  renderBoard('over-board');
+  renderBoard('over-board', LEADERBOARD_SIZE, null, play);
   await countUp($('final-score'), 0, final.score, Math.min(1800, 500 + final.score / 40), sfx.flip);
+  const top = await topP;
+  const isBest = final.score > 0 && (!top.length || final.score > top[0].score);
   $('new-best').classList.toggle('show', isBest);
   if (isBest) sfx.newBest();
 
-  const qualifies = await state.leaderboard.qualifies(boardId(), final.score);
+  const qualifies = await state.leaderboard.qualifies(board, final.score).catch(() => false);
   form.classList.toggle('show', qualifies);
   if (qualifies) {
     const input = $<HTMLInputElement>('player-name');
@@ -213,16 +280,69 @@ async function endGame() {
       input.focus();
       input.select();
     }
+    $('submit-label').textContent = play.kind === 'daily' ? "Post your score to today's board" : 'You made the leaderboard! Enter your name';
     form.onsubmit = async (e) => {
       e.preventDefault();
       const name = input.value.trim() || 'Anonymous';
       store.set('name', name);
       const entry = { name, ...final, anchor: g.anchor.name, agent: state.isAgent || undefined, date: new Date().toISOString() };
       form.onsubmit = (ev) => ev.preventDefault(); // one submission per game
-      await state.leaderboard.submit(boardId(), entry);
-      form.classList.remove('show');
-      renderBoard('over-board', LEADERBOARD_SIZE, entry);
+      try {
+        const res = await state.leaderboard.submit(board, entry);
+        form.classList.remove('show');
+        if (res.rank) $('share-note').textContent = `You're #${res.rank}${res.total ? ` of ${res.total.toLocaleString()}` : ''} on this board.`;
+        if (play.kind === 'daily') {
+          const rec = dailyRecord(play.day);
+          if (rec) store.set(dailyKey(state.sportId, play.day), { ...rec, rank: res.rank, total: res.total } satisfies DailyRecord);
+        }
+        renderBoard('over-board', LEADERBOARD_SIZE, res.entry || entry, play);
+      } catch (err) {
+        $('share-note').textContent = `Couldn't save your score: ${(err as Error).message}`;
+        form.classList.remove('show');
+      }
     };
+  }
+}
+
+// ---------- sharing ----------
+/** 🟩 correct, 🟥 missed — one square per level. */
+function resultGrid(g: Game): string {
+  const cells = g.chain.filter((e) => e.result !== 'anchor').map((e) => (e.result === 'correct' ? '🟩' : '🟥'));
+  return cells.length > 30 ? cells.slice(0, 30).join('') + '…' : cells.join('');
+}
+
+const siteUrl = () => location.origin + location.pathname.replace(/index\.html$/, '');
+
+async function shareResult(g: Game) {
+  const play = state.gamePlay;
+  let text: string;
+  let url: string;
+  if (play.kind === 'custom') {
+    url = `${siteUrl()}?g=${play.game.code}`;
+    text = `I scored ${g.score.toLocaleString()} on "${play.game.title}" (${sport().name} Teammate Chain). Can you beat it?`;
+  } else {
+    const rec = play.kind === 'daily' ? dailyRecord(play.day) : null;
+    url = siteUrl();
+    text = `Teammate Chain ${sport().emoji} ${sport().name} Daily ${play.kind === 'daily' ? play.day : ''}\n${g.score.toLocaleString()} pts · ${g.chain.filter((e) => e.result === 'correct').length}/${g.totalLevels} correct${rec?.rank ? ` · #${rec.rank}${rec.total ? `/${rec.total}` : ''}` : ''}\n${resultGrid(g)}`;
+  }
+  $('share-note').textContent = await share(text, url);
+}
+
+/** Native share sheet when there is one, else copy to the clipboard. Returns a status line. */
+export async function share(text: string, url: string): Promise<string> {
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+    try {
+      await navigator.share({ text, url });
+      return '';
+    } catch {
+      /* cancelled: fall through to copy */
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(`${text}\n${url}`);
+    return 'Copied to clipboard.';
+  } catch {
+    return url;
   }
 }
 
@@ -310,17 +430,15 @@ export function bindPlay() {
     const li = (e.target as HTMLElement).closest('li');
     if (li) { e.preventDefault(); submit(li.dataset.name!, Number(li.dataset.id)); input.focus(); }
   });
-  document.querySelectorAll<HTMLButtonElement>('[data-hint]').forEach((b) =>
-    b.addEventListener('click', () => {
-      if (state.busy || !state.game) return;
-      if (state.game.useHint(b.dataset.hint as Hint)) { renderLevel(); renderTimer(); feedback('Hint used — 25% fewer points this level', 'info'); }
-      input.focus();
-    })
-  );
   $('btn-skip').onclick = () => onMiss('skip');
   $('btn-start').onclick = startGame;
   $('btn-again').onclick = startGame;
-  $('btn-menu').onclick = () => { renderStart(); show('start'); };
+  $('btn-menu').onclick = () => {
+    if (state.play.kind === 'daily') state.play = { kind: 'era' };
+    renderStart();
+    show('start');
+  };
+  onDailyStart(startGame);
   const mute = $('btn-mute');
   const paintMute = () => { mute.textContent = state.muted ? '🔇' : '🔊'; };
   paintMute();

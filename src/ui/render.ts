@@ -1,12 +1,12 @@
 /** Rendering for the play screen: HUD, player strip, jumbotron, shot clock, timer, overlays. */
-import { LIVES, stageFor } from '../core/engine';
+import { stageFor } from '../core/engine';
 import type { Stint } from '../types';
 import { countUp } from './anim';
 import { $, esc, restartAnim, setDigits, sleep } from './dom';
 import { sfx, tierColor } from './presentation';
 import { game, sport, state } from './state';
 
-export function show(name: 'start' | 'game' | 'over') {
+export function show(name: 'start' | 'game' | 'over' | 'create') {
   document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('active', s.id === 'screen-' + name));
 }
 
@@ -14,13 +14,14 @@ export function show(name: 'start' | 'game' | 'over') {
 export function renderHud() {
   const g = game();
   $('hud-level').textContent = String(Math.max(1, g.level));
-  $('hud-stage').textContent = stageFor(Math.max(1, g.level)).name;
-  $('hud-stage').title = `${g.mode.name} era`;
+  // Fixed-length games show progress ("of 6"); unlimited shows the stage (it sets the clock).
+  $('hud-stage').textContent = g.unlimited ? stageFor(Math.max(1, g.level)).name : `of ${g.totalLevels}`;
+  $('hud-stage').title = `${g.mode.name} · ${stageFor(Math.max(1, g.level)).name}`;
   const combo = 1 + Math.min(g.streak, 10) * 0.1;
   $('hud-combo').textContent = 'x' + combo.toFixed(1);
   $('hud-combo').parentElement!.classList.toggle('hot', combo >= 1.3);
   const lives = $('hud-lives');
-  if (lives.children.length !== LIVES) lives.innerHTML = '<i class="life"></i>'.repeat(LIVES);
+  if (lives.children.length !== g.startLives) lives.innerHTML = '<i class="life"></i>'.repeat(g.startLives);
   [...lives.children].forEach((el, i) => {
     const lost = i >= g.lives;
     if (lost && !el.classList.contains('lost')) restartAnim(el, 'pop');
@@ -50,23 +51,22 @@ export function renderChain() {
 
 // ---------- jumbotron ----------
 // `ordered` (default true) means stints are in career order, so arrows show the moves.
-interface ChipOpts { showYears: boolean; shared?: Stint[] | null; ordered?: boolean }
+interface ChipOpts { showYears: boolean; shared?: Stint[] | null; ordered?: boolean; namesOnly?: boolean }
 
-function teamChip(st: Stint, { showYears, shared }: ChipOpts, i = 0) {
+function teamChip(st: Stint, { showYears, shared, namesOnly }: ChipOpts, i = 0) {
   const s = sport();
   const [bg, fg] = s.teamColors(st.team, st.to);
   const isShared = shared?.some((sp) => sp.team === st.team && sp.from <= st.to && sp.to >= st.from);
   const enter = i * 70;
   return `<div class="team${isShared ? ' shared' : ''}" style="background:${bg};color:${fg};animation-delay:${enter}ms,${enter + 400 + (i % 3) * 600}ms">
-    <span class="abbr">${st.team}</span>
+    ${namesOnly ? '' : `<span class="abbr">${st.team}</span>`}
     <span class="tname">${esc(s.teamName(st.team, showYears ? st.to : undefined))}</span>
     ${showYears ? `<span class="yrs">${s.seasonSpan(st.from, st.to)}</span>` : ''}
   </div>`;
 }
 
-export function renderTeams(stints: Stint[], opts: ChipOpts) {
+export function renderTeams(stints: Stint[], opts: ChipOpts, el: HTMLElement = $('teams')) {
   const ordered = opts.ordered ?? true;
-  const el = $('teams');
   // The arrow trails the chip it leaves from, so when the row wraps (mostly on
   // phones) a line ends with "TEAM →" and every line starts flush left.
   const last = stints.length - 1;
@@ -105,22 +105,16 @@ export function renderLevel() {
   $('link-line').innerHTML = `Played with <b>${esc(c.link.name)}</b>`;
   const nm = $('mystery-name');
   nm.className = 'mystery-name';
-  nm.textContent = c.showInitials ? g.initials(c.target) : '???';
-  const meta: string[] = [];
-  if (c.showPos) meta.push(s.positions?.[c.target.pos] || c.target.pos);
-  meta.push(`${c.stints.length} stint${c.stints.length > 1 ? 's' : ''}`);
-  if (!c.stage.ordered) meta.push('order shuffled');
-  $('mystery-meta').textContent = meta.join(' · ');
-  // Early levels outline the team(s) they shared with the anchor.
-  renderTeams(c.stints, { showYears: c.showYears, shared: c.stage.years ? c.shared : null, ordered: c.stage.ordered });
-  renderHints();
+  nm.textContent = '???';
+  // Hardcore: team names only, nothing else on the card.
+  $('mystery-meta').textContent = c.namesOnly ? '' : [c.showPos ? s.positions?.[c.target.pos] || c.target.pos : '', `${c.stints.length} stint${c.stints.length > 1 ? 's' : ''}`].filter(Boolean).join(' · ');
+  // Default clues outline the team(s) they shared with the anchor in the first stage.
+  renderTeams(c.stints, { showYears: c.showYears, shared: !c.namesOnly && c.stage.outline ? c.shared : null, namesOnly: c.namesOnly });
+  renderControls();
 }
 
-export function renderHints() {
-  const avail = state.game ? state.game.availableHints() : [];
-  document.querySelectorAll<HTMLButtonElement>('[data-hint]').forEach((b) => {
-    b.disabled = !avail.includes(b.dataset.hint as never) || state.busy;
-  });
+/** Skip / input / submit are disabled between levels. */
+export function renderControls() {
   $<HTMLButtonElement>('btn-skip').disabled = state.busy;
   $<HTMLInputElement>('guess').disabled = state.busy;
   $<HTMLButtonElement>('btn-shoot').disabled = state.busy;
@@ -198,7 +192,6 @@ export function renderTimer() {
     $('live-points').style.color = tierColor(p.tier);
     const mods: string[] = [];
     if (p.comboMult > 1) mods.push(`combo x${p.comboMult.toFixed(1)}`);
-    if (p.hintMult < 1) mods.push(`hints x${p.hintMult.toFixed(2)}`);
     $('potential').innerHTML = `Level max <b>${p.max.toLocaleString()}</b>${mods.length ? '<br>' + mods.join(' · ') : ''}`;
   }
 }

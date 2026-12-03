@@ -1,4 +1,4 @@
-# Raw downloads — re-create with ./tools/fetch-nba.sh
+# Raw downloads — re-create with ./tools/fetch-*.sh
 data/raw/
 
 # Node tooling (tests)
@@ -14,3 +14,10 @@ playwright-report/
 
 # Build output
 dist/
+
+# Local databases (dev server, production default)
+data/*.db
+data/*.db-*
+
+# Server bundle
+dist-server/

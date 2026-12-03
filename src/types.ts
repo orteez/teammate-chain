@@ -20,10 +20,13 @@ export interface Player {
 export type Colors = [bg: string, fg: string];
 
 export interface Team {
+  /** Latest name (used when no year is on screen). */
   name: string;
   colors: Colors;
   from?: number;
   to?: number;
+  /** Earlier names by season, e.g. [[1937, 2019, 'Washington Redskins'], …]. */
+  names?: [from: number, to: number, name: string][];
 }
 
 export interface SpeedTier {

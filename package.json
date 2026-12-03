@@ -2,23 +2,38 @@
   "name": "teammate-chain",
   "private": true,
   "type": "module",
-  "description": "Sports trivia: name the teammate from the teams they played for, against the clock.",
+  "description": "Sports trivia: name the teammate from the teams they played for, against the clock. Daily games, shared leaderboards and custom games.",
   "scripts": {
     "start": "vite --open",
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && npm run build:server",
+    "build:server": "esbuild server/main.ts --bundle --platform=node --format=esm --packages=external --target=node22 --outfile=dist-server/main.mjs --log-level=warning",
+    "serve": "node dist-server/main.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tests",
     "validate": "tsx tools/validate.ts",
     "test:e2e": "vite build && tsx tests/e2e.ts",
     "test": "npm run typecheck && npm run validate && npm run test:e2e",
-    "data:nba": "./tools/fetch-nba.sh && tsx tools/build-nba.ts && tsx tools/validate.ts nba"
+    "data:nba": "./tools/fetch-nba.sh && tsx tools/build-nba.ts && tsx tools/validate.ts nba",
+    "data:nfl": "./tools/fetch-nfl.sh && tsx tools/build-nfl.ts && tsx tools/validate.ts nfl",
+    "data:mlb": "./tools/fetch-mlb.sh && tsx tools/build-mlb.ts && tsx tools/validate.ts mlb"
   },
   "devDependencies": {
     "@types/node": "22.10.1",
+    "@types/pg": "8.23.1",
     "playwright-core": "1.49.1",
     "tsx": "4.19.2",
     "typescript": "5.7.2",
-    "vite": "6.0.3"
+    "vite": "6.0.3",
+    "esbuild": "0.24.2"
+  },
+  "dependencies": {
+    "@hono/node-server": "2.1.11",
+    "hono": "4.13.23",
+    "kysely": "0.29.9",
+    "pg": "8.23.1"
+  },
+  "engines": {
+    "node": ">=22.16"
   }
 }

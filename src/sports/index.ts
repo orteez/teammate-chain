@@ -16,8 +16,8 @@ export interface SportMeta {
 
 export const CATALOG: SportMeta[] = [
   { id: 'nba', name: 'NBA', emoji: '🏀', blurb: 'Every player since 1947', load: () => import('./nba').then((m) => m.default) },
-  { id: 'nfl', name: 'NFL', emoji: '🏈', blurb: 'Starter set', load: () => import('./nfl').then((m) => m.default) },
-  { id: 'mlb', name: 'MLB', emoji: '⚾', blurb: 'Starter set', load: () => import('./mlb').then((m) => m.default) },
+  { id: 'nfl', name: 'NFL', emoji: '🏈', blurb: 'Every player since 1920', load: () => import('./nfl').then((m) => m.default) },
+  { id: 'mlb', name: 'MLB', emoji: '⚾', blurb: 'Every player since 1901', load: () => import('./mlb').then((m) => m.default) },
   { id: 'nhl', name: 'NHL', emoji: '🏒', blurb: 'Coming soon', comingSoon: true, load: () => import('./nhl').then((m) => m.default) },
 ];
 
