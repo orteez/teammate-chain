@@ -1,18 +1,15 @@
 /*
- * MLB: every AL/NL player since 1901. The data (teams + players) is generated into
- * mlb-data.ts by tools/build-mlb.ts from the Lahman Baseball Database; this file holds the sport's vocabulary.
+ * MLB: every AL/NL player since 1901. Players and teams are built by tools/build-mlb.ts (Lahman Baseball Database),
+ * stored in the database and served by the API; this file holds the sport's vocabulary.
  * Season keys = calendar year.
  */
 import { defineSport } from './registry';
-import { rawPlayers, teams } from './mlb-data';
 
 export default defineSport({
   id: 'mlb',
   name: 'MLB',
   emoji: '⚾',
   theme: 'baseball',
-  teams,
-  rawPlayers,
   positions: { P: 'Pitcher', C: 'Catcher', '1B': 'First base', '2B': 'Second base', '3B': 'Third base', SS: 'Shortstop', OF: 'Outfield', DH: 'Designated hitter' },
   labels: { start: '▶ PLAY BALL', shoot: 'SWING', wrong: 'STRIKE' },
   speedTiers: [

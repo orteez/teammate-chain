@@ -51,6 +51,34 @@ const migrations = (kind: Kind): Record<string, Migration> => ({
       await db.schema.alterTable('scores').dropColumn('correct').execute();
     },
   },
+  '003_sports_and_players': {
+    // Sport data (built in the Docker image by tools/build-*.ts, loaded by server/sports.ts).
+    async up(db: Kysely<any>) {
+      await db.schema
+        .createTable('sports')
+        .addColumn('id', 'varchar(8)', (c) => c.primaryKey())
+        .addColumn('version', 'varchar(32)', (c) => c.notNull())
+        .addColumn('teams', 'text', (c) => c.notNull())
+        .addColumn('source', 'text', (c) => c.notNull())
+        .addColumn('imported_at', 'varchar(32)', (c) => c.notNull())
+        .execute();
+      await db.schema
+        .createTable('players')
+        .addColumn('sport', 'varchar(8)', (c) => c.notNull())
+        .addColumn('idx', 'integer', (c) => c.notNull())
+        .addColumn('name', 'varchar(80)', (c) => c.notNull())
+        .addColumn('pos', 'varchar(16)', (c) => c.notNull())
+        .addColumn('tier', 'integer', (c) => c.notNull())
+        .addColumn('stints', 'text', (c) => c.notNull())
+        .addColumn('aliases', 'text', (c) => c.notNull())
+        .addPrimaryKeyConstraint('players_pk', ['sport', 'idx'])
+        .execute();
+    },
+    async down(db: Kysely<any>) {
+      await db.schema.dropTable('players').execute();
+      await db.schema.dropTable('sports').execute();
+    },
+  },
 });
 
 export async function migrate(db: Kysely<any>, kind: Kind) {

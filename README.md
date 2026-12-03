@@ -8,12 +8,15 @@ player was on. Type the name before the points drain away. Name **6** of them to
 **Run it:**
 ```sh
 npm install
-npm start          # dev server + API + opens the game (http://localhost:5173); scores go to data/dev.db
+npm run data       # once: download the sources and build data/sports/*.json (~80 MB of downloads, a minute or two)
+npm start          # dev server + API + opens the game (http://localhost:5173); data + scores go to data/dev.db
 npm run build      # site in dist/ + server bundle in dist-server/
 npm run serve      # production server: API + dist/ on http://localhost:8080 (DATABASE_URL, default sqlite:data/app.db)
 npm run preview    # serve the built dist/ locally (with the API)
 ```
-TypeScript + Vite, no UI framework (see ADR 14). Each sport's data is its own chunk and loads only when picked.
+TypeScript + Vite, no UI framework (see ADR 14). Player data isn't in git or in the site bundle: it's built into
+`data/sports/<id>.json`, loaded into the database when the server starts, and fetched from `GET /api/sports/<id>`
+when a sport is picked (ADR 21). In production the Docker build downloads and builds it.
 Node ≥ 22.16 (SQLite is built into Node: no native modules).
 Opening `index.html` straight from disk won't work (browsers block module scripts on `file://`); the page says so.
 
@@ -158,24 +161,30 @@ fly volumes create data --size 1 --region iad   # once
 fly deploy
 ```
 Keep one machine while on SQLite (`fly scale count 1`). Health check: `GET /api/health`.
+The image build downloads the data sources once and caches them; to pull fresh rosters, deploy with
+`fly deploy --build-arg DATA_REFRESH=$(date +%F)`. A new data version replaces that sport's players in the database
+on the next start (scores and custom games are kept).
 
 ## Adding a sport (NHL)
-Data files live in `src/sports/<id>.ts` (`export default defineSport({...})`) and are listed in `src/sports/index.ts`.
-Fill in `teams` and `rawPlayers`, remove `comingSoon: true`, and turn on its flag in `src/core/flags.ts`:
+A sport has a hand-written config in `src/sports/<id>.ts` (`export default defineSport({...})`: name, theme,
+positions, vocabulary), listed in `src/sports/index.ts`, and generated data. Write `tools/build-<id>.ts` (and a
+`tools/fetch-<id>.sh`) that calls `writeSportData()` from `tools/lib.ts`, add them to the `data:*` scripts and the
+Dockerfile, remove `comingSoon: true`, and turn on its flag in `src/core/flags.ts`. Each player is one line:
 ```js
 "Full Name|POS|TIER|TEAM:from-to,TEAM:from-to|Alias;Other alias"
 ```
 - `TIER`: 1 = icon, 2 = star, 3 = rotation player, 4 = deep cut (never a mystery player). Tier controls which players appear at each difficulty stage.
 - Two players are teammates if they share a team in at least one season key.
-- Optionally override `seasonSpan`, `teamName`, `teamColors` and `positions` (see `nba.js`).
+- Optionally override `seasonSpan`, `teamName`, `teamColors` and `positions` in the config (see `nba.ts`).
 
 Then run `npm run validate` to check team codes, duplicates and aliases, find isolated players, and simulate 300 full games.
 
 ## NFL & MLB data
-Generated like the NBA data (ADR 19). `src/sports/<id>-data.ts` is generated; `<id>.ts` holds the sport's vocabulary.
+Generated like the NBA data (ADR 19, 21) into `data/sports/<id>.json`; `src/sports/<id>.ts` holds the sport's vocabulary.
 ```sh
 npm run data:nfl   # tools/fetch-nfl.sh (nflverse rosters 1920–, ~40 MB) + tools/build-nfl.ts + validate
 npm run data:mlb   # tools/fetch-mlb.sh (SABR Lahman 1871–2025, ~26 MB) + tools/build-mlb.ts + validate
+npm run data:build # rebuild every sport from the downloads already in data/raw/
 ```
 - **NFL** — every NFL/AFL/AAFC player since 1920 (~20.8k), from [nflverse](https://github.com/nflverse/nflverse-data)
   rosters (CC BY 4.0). nflverse reuses team codes across franchises (STL, BAL, HOU, LA…), so `FRANCHISES` in
@@ -190,19 +199,19 @@ npm run data:mlb   # tools/fetch-mlb.sh (SABR Lahman 1871–2025, ~26 MB) + tool
 - Season keys are the season's calendar year. Renamed teams show the name of the season on screen (`Team.names`).
 
 ## NBA data
-`src/sports/nba.ts` is **generated**. It covers every NBA and BAA player since 1946–47 (5,156 players, 74 team codes, ABA excluded),
+`data/sports/nba.json` is **generated**. It covers every NBA and BAA player since 1946–47 (5,156 players, 74 team codes, ABA excluded),
 built from Basketball-Reference data republished at github.com/sumitrodatta/bball-reference-datasets.
 
 To refresh it (for example, mid-season):
 ```sh
 ./tools/fetch-nba.sh          # downloads CSVs into data/raw/ (~10 MB)
-npx tsx tools/build-nba.ts    # regenerates src/sports/nba.ts
+npx tsx tools/build-nba.ts    # regenerates data/sports/nba.json (the server loads it on its next start)
 npx tsx tools/validate.ts nba # checks data + simulates games in every era
 # or all three: npm run data:nba
 ```
 Teammates are worked out by season: two players count as teammates if they were on the same team in the same season.
 A player traded mid-season counts as a teammate of both rosters for that year.
-Nicknames people type (Shaq, KD, Magic Johnson, …) are in `ALIASES` in `tools/build-nba.js`.
+Nicknames people type (Shaq, KD, Magic Johnson, …) are in `ALIASES` in `tools/build-nba.ts`.
 
 ## Feature flags
 Which sports appear is controlled in `src/core/flags.ts` (`sport.nba`, `sport.nfl`, `sport.mlb`, `sport.nhl`; NHL is off).
@@ -217,19 +226,23 @@ save `agent: true` on their leaderboard entry and show a 🤖. There's no bot de
 ## Tests
 ```sh
 npm install                                  # once
+npm run data                                 # once: the sport data the tests play with
 npx playwright-core install chromium         # once, or set CHROME_PATH to a local Chrome
 npm test                                     # typecheck + data validation + build + browser tests
 npx tsx tests/e2e.ts nfl                     # scenarios matching "nfl" (after `npm run build`)
 ```
 The end-to-end tests serve the built site with `vite preview` (API on an in-memory SQLite) and drive it in headless Chromium at phone size (NBA full game, stage ramp, reduced motion,
-NFL, making + sharing + playing a custom MLB game, the daily game, the no-server fallback, theme switching, every sound rendered offline). Screenshots land in `test-results/`.
-GitHub Actions runs `npm test` on every push and pull request.
+NFL, making + sharing + playing a custom MLB game, the daily game, players served from the database, the no-server and
+scores-API-down fallbacks, theme switching, every sound rendered offline). Screenshots land in `test-results/`.
+GitHub Actions downloads the sources (cached weekly), builds the data and runs `npm test` on every push and pull request.
 
 ## Files
 - `src/core/`: `engine.ts` (rules, teammate graph, scoring, seeded RNG; no DOM, runs in Node), `flags.ts`, `leaderboard.ts`,
   `api.ts` (server client), `shared.ts` (board ids and custom-game rules shared with the server).
-- `server/`: API, database, migrations, production entry (see above).
-- `src/sports/`: `index.ts` catalog (lazy loaders), `registry.ts` (`defineSport`), one data file per sport.
+- `server/`: API, database, migrations, `sports.ts` (loads sport data into the database), production entry (see above).
+- `src/sports/`: `index.ts` catalog (config loaders + data from the API), `registry.ts` (`defineSport`, `buildSport`), one config per sport.
+- `tools/`: data fetch/build scripts (`fetch-*.sh`, `build-*.ts`, shared helpers in `lib.ts`) and `validate.ts`.
+- `data/` (git-ignored): `raw/` downloads, `sports/*.json` built data, local SQLite databases.
 - `src/ui/`: `app.ts` boot, `start.ts` start screen, `play.ts` game flow + input, `render.ts` play screen,
   `anim.ts` count-ups/split-flap, `presentation.ts` theme/vocabulary/sounds, `mobile.ts` keyboard + audio unlock,
   `create.ts` the make-a-game screen.

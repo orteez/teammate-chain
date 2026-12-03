@@ -51,16 +51,13 @@ export interface SportLabels {
   wrong: string;
 }
 
-/** What a sport file passes to defineSport(). */
-export interface SportDef {
+/** A sport's hand-written config (src/sports/<id>.ts): vocabulary, theme, display helpers. */
+export interface SportConfig {
   id: string;
   name: string;
   emoji: string;
   theme?: string;
   comingSoon?: boolean;
-  teams: Record<string, Team>;
-  /** "Full Name|POS|TIER|TEAM:from-to,TEAM:from-to|alias;alias" */
-  rawPlayers: string[];
   positions?: Record<string, string>;
   labels?: Partial<SportLabels>;
   speedTiers?: SpeedTier[];
@@ -74,7 +71,22 @@ export interface SportDef {
   teamColors?: (code: string, year?: number) => Colors;
 }
 
-export interface Sport extends Omit<SportDef, 'rawPlayers' | 'seasonSpan' | 'teamName' | 'teamColors'> {
+/**
+ * A sport's generated data (teams + players): built by tools/build-<id>.ts, stored in the database,
+ * served by GET /api/sports/<id>.
+ */
+export interface SportData {
+  id: string;
+  version: string;
+  teams: Record<string, Team>;
+  /** "Full Name|POS|TIER|TEAM:from-to,TEAM:from-to|alias;alias" */
+  players: string[];
+}
+
+export interface Sport extends Omit<SportConfig, 'seasonSpan' | 'teamName' | 'teamColors'> {
+  teams: Record<string, Team>;
+  /** Data version (changes when the data is rebuilt). */
+  version: string;
   players: Player[];
   seasonSpan: (from: number, to: number) => string;
   teamName: (code: string, year?: number) => string;

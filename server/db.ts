@@ -44,9 +44,35 @@ export interface GamesTable {
   plays: Generated<number>;
 }
 
+/** One row per sport: which data version is loaded, and its teams. */
+export interface SportsTable {
+  id: string;
+  /** Content hash from the data build (tools/lib.ts writeSportData). */
+  version: string;
+  /** JSON: Record<code, Team> */
+  teams: string;
+  source: string;
+  imported_at: string;
+}
+
+export interface PlayersTable {
+  sport: string;
+  /** Position in the sport's list = the player id the client uses. */
+  idx: number;
+  name: string;
+  pos: string;
+  tier: number;
+  /** "TEAM:from-to,TEAM:year" */
+  stints: string;
+  /** "alias;alias" */
+  aliases: string;
+}
+
 export interface Schema {
   scores: ScoresTable;
   games: GamesTable;
+  sports: SportsTable;
+  players: PlayersTable;
 }
 
 export type Db = Kysely<Schema> & { kind: 'sqlite' | 'postgres' };

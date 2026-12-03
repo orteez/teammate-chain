@@ -8,9 +8,11 @@ import { Hono } from 'hono';
 import { compress } from 'hono/compress';
 import { createApp } from './app';
 import { describeUrl, openDb } from './db';
+import { importSports } from './sports';
 
 const url = process.env.DATABASE_URL || 'sqlite:data/app.db';
 const db = await openDb(url);
+await importSports(db);
 const app = new Hono();
 
 app.use(compress());

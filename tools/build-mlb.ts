@@ -1,5 +1,5 @@
 /*
- * Builds src/sports/mlb-data.ts from the Lahman Baseball Database CSVs in data/raw/mlb/
+ * Builds data/sports/mlb.json (loaded into the database by the server) from the Lahman Baseball Database CSVs in data/raw/mlb/
  * (download them with tools/fetch-mlb.sh).
  *
  *   npx tsx tools/build-mlb.ts      (or: npm run data:mlb)

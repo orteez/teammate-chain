@@ -1,11 +1,8 @@
 /*
- * NHL data — coming soon.
- * Fill in teams + rawPlayers (same format as nba.js) and remove comingSoon.
- * Season keys: use whatever year the season is "named" by, consistently.
- *   NFL/MLB: calendar season (2023).   NHL: year the season ends (2016 = 2015-16).
- * Example player line:  "Full Name|POS|TIER|TEAM:2015-2019,TEAM:2020|Alias"
+ * NHL — coming soon. To add it: write tools/build-nhl.ts (output data/sports/nhl.json via writeSportData in
+ * tools/lib.ts, same player line format as the others), then remove comingSoon here and in src/sports/index.ts.
+ * Season keys: the year the season ends (2016 = 2015-16).
  */
-import type { Team } from '../types';
 import { defineSport } from './registry';
 
 export default defineSport({
@@ -14,6 +11,4 @@ export default defineSport({
   emoji: '🏒',
   comingSoon: true,
   theme: 'hockey', // falls back to the plain arena until src/themes/hockey.ts exists
-  teams: {} as Record<string, Team>,
-  rawPlayers: [],
 });

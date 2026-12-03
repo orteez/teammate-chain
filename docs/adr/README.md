@@ -22,5 +22,6 @@
 | [18](0018-custom-games.md) | Player-made custom games with share links | Accepted |
 | [19](0019-nfl-mlb-data-pipelines.md) | NFL and MLB data generated from nflverse and Lahman | Accepted |
 | [20](0020-game-length-and-clue-difficulty.md) | Six-player games, Unlimited, and Default / Hardcore clues | Accepted |
+| [21](0021-sport-data-in-the-database.md) | Sport data lives in the database, built during deployment | Accepted |
 
 New decision: copy the format of an existing file, take the next number, add a row here.

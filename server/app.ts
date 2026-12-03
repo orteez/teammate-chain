@@ -3,6 +3,7 @@
  * server in development (vite.config.ts), so `npm start` runs the whole thing.
  *
  *   GET  /api/health
+ *   GET  /api/sports/:id                           -> SportData (teams + players, from the database)
  *   GET  /api/boards/:board/scores?limit=10        -> { entries }
  *   POST /api/boards/:board/scores                 -> { id, rank, total, entries }
  *   POST /api/games                                -> CustomGame   (create a shareable game)
@@ -13,6 +14,7 @@ import { Hono, type Context } from 'hono';
 import { DIFFICULTIES, LIVES, dayKey, maxPossibleScore } from '../src/core/engine';
 import { NAME_MAX, cleanText, parseBoard, validateCustomGame } from '../src/core/shared';
 import type { Db } from './db';
+import { SportStore } from './sports';
 import { Store } from './store';
 
 const LEADERBOARD_MAX = 50;
@@ -36,6 +38,7 @@ function clientIp(c: Context): string {
 
 export function createApp(db: Db) {
   const store = new Store(db);
+  const sports = new SportStore(db);
   const scoreLimit = limiter(30, 60_000);
   const gameLimit = limiter(10, 60_000);
   const api = new Hono().basePath('/api');
@@ -46,6 +49,19 @@ export function createApp(db: Db) {
   });
 
   api.get('/health', (c) => c.json({ ok: true, db: db.kind, day: dayKey() }));
+
+  api.get('/sports/:id', async (c) => {
+    const id = c.req.param('id');
+    if (!/^[a-z]{2,4}$/.test(id)) return c.json({ error: 'Unknown sport' }, 404);
+    const data = await sports.json(id);
+    if (!data) return c.json({ error: `No ${id} data loaded` }, 404);
+    // Revalidate every time; unchanged data is a 304 (the version is the content hash).
+    const etag = `"${data.version}"`;
+    c.header('ETag', etag);
+    c.header('Cache-Control', 'no-cache');
+    if (c.req.header('if-none-match') === etag) return c.body(null, 304);
+    return c.body(data.body, 200, { 'Content-Type': 'application/json; charset=utf-8' });
+  });
 
   api.get('/boards/:board/scores', async (c) => {
     const board = c.req.param('board');

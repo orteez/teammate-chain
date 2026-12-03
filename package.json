@@ -14,6 +14,9 @@
     "validate": "tsx tools/validate.ts",
     "test:e2e": "vite build && tsx tests/e2e.ts",
     "test": "npm run typecheck && npm run validate && npm run test:e2e",
+    "data": "npm run data:fetch && npm run data:build",
+    "data:fetch": "./tools/fetch-nba.sh && ./tools/fetch-nfl.sh && ./tools/fetch-mlb.sh",
+    "data:build": "tsx tools/build-nba.ts && tsx tools/build-nfl.ts && tsx tools/build-mlb.ts && tsx tools/validate.ts",
     "data:nba": "./tools/fetch-nba.sh && tsx tools/build-nba.ts && tsx tools/validate.ts nba",
     "data:nfl": "./tools/fetch-nfl.sh && tsx tools/build-nfl.ts && tsx tools/validate.ts nfl",
     "data:mlb": "./tools/fetch-mlb.sh && tsx tools/build-mlb.ts && tsx tools/validate.ts mlb"

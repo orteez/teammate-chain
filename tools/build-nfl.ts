@@ -1,5 +1,5 @@
 /*
- * Builds src/sports/nfl-data.ts from nflverse season rosters in data/raw/nfl/
+ * Builds data/sports/nfl.json (loaded into the database by the server) from nflverse season rosters in data/raw/nfl/
  * (download them with tools/fetch-nfl.sh).
  *
  *   npx tsx tools/build-nfl.ts      (or: npm run data:nfl)

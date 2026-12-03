@@ -47,7 +47,8 @@ async function openPage(browser: Browser, { reducedMotion = 'no-preference' as '
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion });
   const page = (await ctx.newPage()) as TestPage;
   page.errors = [];
-  if (offline) await page.route('**/api/**', (r) => r.abort()); // like a static host with no server
+  // Scores/games API down (players still load): the game falls back to scores on this device.
+  if (offline) await page.route(/\/api\/(?!sports\/)/, (r) => r.abort());
   page.on('pageerror', (e) => page.errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && !m.text().startsWith('Failed to load resource') && !(offline && /api/.test(m.text())) && page.errors.push(m.text()));
   page.on('response', (r) => r.status() >= 400 && page.errors.push(`HTTP ${r.status()} ${r.url()}`));
@@ -547,7 +548,37 @@ const scenarios: Record<string, (browser: Browser) => Promise<TestPage>> = {
     return page;
   },
 
-  async 'No server (static host): local scores, no custom games'(browser: Browser) {
+  async 'No server: players come from the API, so it says so and offers a retry'(browser: Browser) {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = (await ctx.newPage()) as TestPage;
+    page.errors = []; // the failed loads are the point
+    await page.route('**/api/**', (r) => r.abort());
+    await page.goto(URL);
+    await page.waitForFunction(() => /Couldn't load/.test(document.getElementById('btn-start').textContent));
+    await page.unroute('**/api/**');
+    await page.click('#btn-start', { force: true }); // reloads
+    await page.waitForSelector('body.ready');
+    return page;
+  },
+
+  async 'Players are served from the database'(browser: Browser) {
+    const page = await openPage(browser);
+    const res = await g(page, async () => {
+      const r = await fetch('api/sports/mlb');
+      const d = await r.json();
+      const again = await fetch('api/sports/mlb', { headers: { 'if-none-match': r.headers.get('etag') } });
+      return { status: r.status, n: d.players.length, teams: Object.keys(d.teams).length, version: d.version, etag: r.headers.get('etag'), again: again.status, nope: (await fetch('api/sports/xyz')).status };
+    });
+    assert.equal(res.status, 200);
+    assert.ok(res.n > 10000 && res.teams > 30, `mlb: ${res.n} players, ${res.teams} teams`);
+    assert.equal(res.etag, `"${res.version}"`);
+    assert.equal(res.again, 304, 'unchanged data revalidates');
+    assert.equal(res.nope, 404);
+    page.errors = page.errors.filter((e) => !/api\/sports\/xyz/.test(e));
+    return page;
+  },
+
+  async 'Scores API down: local scores, no custom games'(browser: Browser) {
     const page = await openPage(browser, { offline: true });
     assert.ok(await page.isHidden('#btn-create'), 'custom games need the server');
     assert.match(await g(page, () => document.getElementById('start-board').textContent), /this device/);

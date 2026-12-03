@@ -8,7 +8,7 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -16,6 +16,16 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # Sport data isn't in git: download the sources (cached for a week) and build data/sports/*.json.
+      - id: week
+        run: echo "week=$(date +%G-%V)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: data/raw
+          key: sport-raw-${{ hashFiles('tools/fetch-*.sh') }}-${{ steps.week.outputs.week }}
+          restore-keys: sport-raw-${{ hashFiles('tools/fetch-*.sh') }}-
+      - run: ls data/raw/mlb/People.csv data/raw/nfl/players.csv "data/raw/Player Totals.csv" >/dev/null 2>&1 || npm run data:fetch
+      - run: npm run data:build
       - run: npx playwright-core install --with-deps chromium
       - run: npm test
       - uses: actions/upload-artifact@v4

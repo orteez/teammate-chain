@@ -1,18 +1,15 @@
 /*
- * NFL: every NFL/AFL/AAFC player since 1920. The data (teams + players) is generated into
- * nfl-data.ts by tools/build-nfl.ts from nflverse rosters; this file holds the sport's vocabulary.
+ * NFL: every NFL/AFL/AAFC player since 1920. Players and teams are built by tools/build-nfl.ts (nflverse rosters),
+ * stored in the database and served by the API; this file holds the sport's vocabulary.
  * Season keys = the season's year (2023 = the 2023 season).
  */
 import { defineSport } from './registry';
-import { rawPlayers, teams } from './nfl-data';
 
 export default defineSport({
   id: 'nfl',
   name: 'NFL',
   emoji: '🏈',
   theme: 'football',
-  teams,
-  rawPlayers,
   positions: {
     QB: 'Quarterback', RB: 'Running back', FB: 'Fullback', WR: 'Wide receiver', TE: 'Tight end', OL: 'Offensive line', DL: 'Defensive line',
     LB: 'Linebacker', CB: 'Cornerback', S: 'Safety', DB: 'Defensive back', K: 'Kicker', P: 'Punter', LS: 'Long snapper',

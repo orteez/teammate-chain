@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { defineConfig, type Plugin, type PreviewServer, type ViteDevServer } from 'vite';
 import { createApp } from './server/app';
 import { describeUrl, openDb } from './server/db';
+import { importSports } from './server/sports';
 
 /**
  * Runs the API (server/app.ts) inside Vite's dev and preview servers, so `npm start` is the whole app.
@@ -12,6 +13,7 @@ function api(): Plugin {
   const mount = async (server: ViteDevServer | PreviewServer) => {
     const url = process.env.DATABASE_URL || 'sqlite:data/dev.db';
     const db = await openDb(url);
+    await importSports(db);
     const listener = getRequestListener(createApp(db).fetch);
     server.config.logger.info(`  API: /api (database: ${db.kind} ${describeUrl(url)})`);
     server.middlewares.use((req, res, next) => (req.url?.startsWith('/api/') ? listener(req, res) : next()));

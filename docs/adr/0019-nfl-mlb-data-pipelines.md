@@ -17,7 +17,7 @@ The hand-made starter sets (~70 players each) made short games and only two play
   `tools/curated/nfl-hof.txt`), career AV, seasons and a position weight (QBs are better known than guards).
 - Practice squad / cut rows are dropped. One-season deep cuts (tier 4) are left out of the output to keep the chunks
   small (~290 KB / ~240 KB gzipped); they can never be mystery players.
-- The generated file is `src/sports/<id>-data.ts` (teams + players); `<id>.ts` keeps the hand-written vocabulary.
+- The generated file is `src/sports/<id>-data.ts` (teams + players); `<id>.ts` keeps the hand-written vocabulary. *(Since ADR 21: generated into git-ignored `data/sports/<id>.json` and stored in the database.)*
   `tools/curated/<id>.txt` keeps the starter set's nicknames and fame floors.
 - Teams can carry per-season names (`Team.names`) for renames like Washington.
 - The engine computes the teammate graph lazily per player: with 50-man NFL rosters a full graph would be millions of links.

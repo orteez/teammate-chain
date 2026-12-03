@@ -1,9 +1,18 @@
 /*
- * Checks sport data integrity and simulates games for every era mode.
+ * Checks sport data integrity (data/sports/*.json, from tools/build-*.ts) and simulates games for every era mode.
  *   npx tsx tools/validate.ts [sportId]      (or: npm run validate)
  */
+import fs from 'node:fs';
+import path from 'node:path';
 import { MAX_MYSTERY_TIER, MODES, Game, buildIndex, careerMid, normalize } from '../src/core/engine';
-import { CATALOG, loadSport } from '../src/sports';
+import { CATALOG, loadSport, setSportDataSource } from '../src/sports';
+import { SPORTS_DIR } from './lib';
+
+setSportDataSource(async (id) => {
+  const file = path.join(SPORTS_DIR, `${id}.json`);
+  if (!fs.existsSync(file)) throw new Error(`${path.relative(process.cwd(), file)} is missing: run \`npm run data:${id}\` (or \`npm run data\` for every sport)`);
+  return JSON.parse(fs.readFileSync(file, 'utf8'));
+});
 
 let failed = false;
 const fail = (m: string) => { failed = true; console.log('  ✗', m); };

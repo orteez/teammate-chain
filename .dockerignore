@@ -1,5 +1,6 @@
-# Raw downloads — re-create with ./tools/fetch-*.sh
+# Sport data is downloaded and built inside the image (Dockerfile), never copied from here
 data/raw/
+data/sports/
 
 # Node tooling (tests)
 node_modules/
