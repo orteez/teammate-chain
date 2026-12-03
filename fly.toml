@@ -2,10 +2,11 @@
 #
 # See https://docs.fly.io/reference/configuration for information about how to use this file.
 #
-# The SQLite database lives on the "data" volume, so run exactly one machine:
-#   fly volumes create data --size 1 --region iad
+# The SQLite database lives on the "data" volume, so run exactly ONE machine. fly.toml can't set the machine
+# count (deploys keep the current count), so do this once, before the first deploy with the volume:
 #   fly scale count 1
-# To move to Postgres, attach a database (`fly postgres attach …` sets DATABASE_URL) — see ADR 16.
+# The volume is then created on deploy (initial_size below). New apps: `fly deploy --ha=false` starts with one machine.
+# To run more machines, move to Postgres (`fly postgres attach …` sets DATABASE_URL, drop [mounts]) — see ADR 16.
 
 app = 'teammate-chain'
 primary_region = 'iad'
@@ -15,6 +16,8 @@ primary_region = 'iad'
 [mounts]
   source = 'data'
   destination = '/data'
+  # Create the volume automatically on deploy if it doesn't exist (one per machine: keep one machine).
+  initial_size = '1gb'
 
 [http_service]
   internal_port = 8080
